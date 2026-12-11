@@ -1,0 +1,283 @@
+import { pickAvatarColor, resolveSafeAvatarSrc } from './avatarCache.js';
+import { SoundFXController } from './soundFx.js';
+import { AIVoiceController } from './aiVoice.js';
+import { TetBanhChungGame } from './gameEngine.js';
+
+const params = new URLSearchParams(window.location.search);
+const isPreview = params.get('preview') === '1';
+const isMuted = params.get('muted') === '1';
+const isTransparent = params.get('transparent') === '1';
+const showChat = params.get('chat') === '1';
+const startAuto = params.get('auto') === '1';
+const safeTopPct = Math.max(0, Math.min(35, Number(params.get('safeTop') || 0)));
+
+const stageContainer = document.getElementById('stageContainer');
+const canvas = document.getElementById('gameCanvas');
+const vignetteLayer = document.getElementById('vignetteLayer');
+const hudTopBar = document.getElementById('hudTopBar');
+const aiCaptionBox = document.getElementById('aiCaptionBox');
+const aiCaptionText = document.getElementById('aiCaptionText');
+const aiEngineTag = document.getElementById('aiEngineTag');
+const giftToastContainer = document.getElementById('giftToastContainer');
+const liveChatFeed = document.getElementById('liveChatFeed');
+const endModal = document.getElementById('endModal');
+const autoRestartNote = document.getElementById('autoRestartNote');
+
+let autoRestartTimer = null;
+let autoRestartCountdown = null;
+
+if (safeTopPct > 0) {
+  hudTopBar.style.paddingTop = `${safeTopPct}%`;
+  aiCaptionBox.style.top = `calc(${safeTopPct}% + 136px)`;
+}
+
+if (isTransparent) {
+  vignetteLayer.classList.add('hidden');
+}
+
+if (showChat) {
+  liveChatFeed.classList.remove('hidden');
+}
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function renderAvatarBadge(user, avatarUrl, sizeClass = 'w-7 h-7', textClass = 'text-[11px]') {
+  const safeSrc = resolveSafeAvatarSrc(avatarUrl);
+  const initial = escapeHtml((String(user || '?').trim()[0] || '?').toUpperCase());
+  const bg = pickAvatarColor(user);
+  if (safeSrc) {
+    return `
+      <div class="${sizeClass} rounded-full overflow-hidden border border-white/30 flex-shrink-0 flex items-center justify-center" style="background:${bg}">
+        <img src="${escapeHtml(safeSrc)}" alt="${escapeHtml(user)}" class="w-full h-full object-cover" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+        <span class="hidden w-full h-full items-center justify-center ${textClass} font-bold text-white">${initial}</span>
+      </div>
+    `;
+  }
+  return `
+    <div class="${sizeClass} rounded-full border border-white/25 flex items-center justify-center ${textClass} font-bold text-white flex-shrink-0" style="background:${bg}">
+      ${initial}
+    </div>
+  `;
+}
+
+function addLiveChat({ user, avatarUrl = '', text, isHost = false }) {
+  if (!showChat) return;
+  const div = document.createElement('div');
+  const lv = 8 + (String(user).length * 7) % 35;
+  div.className = 'chat-line bg-black/45 backdrop-blur-sm px-2.5 py-1 rounded-2xl text-[11px] leading-snug max-w-full break-words inline-flex items-center gap-1.5 self-start';
+  const avatarHtml = renderAvatarBadge(user, avatarUrl, 'w-5 h-5', 'text-[9px]');
+  const badgeHtml = isHost
+    ? '<span class="inline-block px-1.5 py-0.2 rounded bg-[#fe2c55] text-[9px] font-bold text-white flex-shrink-0">CHỦ PHÒNG</span>'
+    : `<span class="inline-block px-1 py-0.2 rounded bg-amber-500/30 border border-amber-400/40 text-[8.5px] font-bold text-amber-200 flex-shrink-0">Lv.${lv}</span>`;
+  div.innerHTML = `${avatarHtml}${badgeHtml}<span class="font-semibold text-amber-200/95">${escapeHtml(user)}</span><span class="text-white/95">${escapeHtml(text)}</span>`;
+  liveChatFeed.appendChild(div);
+  while (liveChatFeed.children.length > 5) liveChatFeed.removeChild(liveChatFeed.firstChild);
+}
+
+function showGiftToast({ user, avatarUrl = '', giftName, subText, accent = 'amber' }) {
+  const el = document.createElement('div');
+  let ring = 'border-amber-400/50 from-amber-950/85 to-black/75';
+  let badgeText = 'text-amber-300';
+  if (accent === 'rose') {
+    ring = 'border-rose-500/60 from-rose-950/90 to-black/75';
+    badgeText = 'text-rose-300';
+  } else if (accent === 'sky') {
+    ring = 'border-sky-400/60 from-sky-950/90 to-black/75';
+    badgeText = 'text-sky-300';
+  }
+
+  el.className = `gift-toast bg-gradient-to-r ${ring} backdrop-blur-md border rounded-full pl-1.5 pr-3.5 py-1 flex items-center gap-2 shadow-xl max-w-full`;
+  el.innerHTML = `
+    ${renderAvatarBadge(user, avatarUrl, 'w-8 h-8', 'text-xs')}
+    <div class="leading-tight min-w-0">
+      <div class="text-[11px] font-bold text-white truncate">${escapeHtml(user)}</div>
+      <div class="text-[10px] ${badgeText} font-semibold truncate">tặng ${escapeHtml(giftName)} • ${escapeHtml(subText)}</div>
+    </div>
+  `;
+  giftToastContainer.appendChild(el);
+  while (giftToastContainer.children.length > 2) giftToastContainer.removeChild(giftToastContainer.firstChild);
+  setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 3900);
+}
+
+function updateHUD(t) {
+  const hpPct = Math.max(0, (t.potHp / t.potMaxHp) * 100);
+  const hpBar = document.getElementById('potHpBar');
+  hpBar.style.width = `${hpPct}%`;
+  if (hpPct < 30) hpBar.className = 'h-full bg-gradient-to-r from-red-600 to-rose-400 transition-all duration-300 rounded-full';
+  else if (hpPct < 60) hpBar.className = 'h-full bg-gradient-to-r from-amber-500 to-yellow-300 transition-all duration-300 rounded-full';
+  else hpBar.className = 'h-full bg-gradient-to-r from-emerald-500 to-amber-300 transition-all duration-300 rounded-full';
+
+  document.getElementById('potHpText').textContent = `${Math.ceil(t.potHp)} HP`;
+  document.getElementById('cookProgressBar').style.width = `${t.cookProgress.toFixed(1)}%`;
+  document.getElementById('cookPercentText').textContent = `${Math.floor(t.cookProgress)}%`;
+
+  const m = Math.floor(t.timeLeft / 60);
+  const s = Math.floor(t.timeLeft % 60);
+  document.getElementById('timerDisplay').textContent = `0${m}:${s < 10 ? '0' : ''}${s}`;
+  document.getElementById('mvpName').textContent = t.topDonor;
+  document.getElementById('potShieldBadge').classList.toggle('hidden', t.potShieldTimer <= 0);
+  document.getElementById('freezeAlert').classList.toggle('hidden', t.freezeTimer <= 0);
+}
+
+function clearAutoRestartTimers() {
+  if (autoRestartTimer) { clearTimeout(autoRestartTimer); autoRestartTimer = null; }
+  if (autoRestartCountdown) { clearInterval(autoRestartCountdown); autoRestartCountdown = null; }
+  autoRestartNote.textContent = '';
+}
+
+function showEndModal({ victory, fortune, kills, totalCoins }) {
+  clearAutoRestartTimers();
+  document.getElementById('fortuneTitle').textContent = fortune.title;
+  document.getElementById('fortuneText').textContent = fortune.text;
+  document.getElementById('statKillsEnd').textContent = String(kills);
+  document.getElementById('statCoinsEnd').textContent = `${totalCoins.toLocaleString('vi-VN')} Xu`;
+
+  const titleEl = document.getElementById('endTitle');
+  const subEl = document.getElementById('endSubtitle');
+
+  if (victory) {
+    titleEl.textContent = 'Bánh Chưng Đã Chín Tới!';
+    titleEl.className = 'text-xl font-extrabold text-amber-200 tracking-tight mb-1.5';
+    subEl.textContent = 'Cả phòng Live đã giữ lửa thành công qua đêm Giao Thừa ấm áp và trọn vẹn!';
+  } else {
+    titleEl.textContent = 'Bếp Lửa Đã Tắt!';
+    titleEl.className = 'text-xl font-extrabold text-rose-400 tracking-tight mb-1.5';
+    subEl.textContent = 'Cô Hàng Xóm và đám Deadline áp đảo quá mạnh. Bắc lại nồi mới phục thù ngay thôi!';
+  }
+
+  if (!endModal.open) endModal.showModal();
+
+  let secLeft = 8;
+  autoRestartNote.textContent = `Tự động nấu mẻ mới sau ${secLeft}s...`;
+  autoRestartCountdown = setInterval(() => {
+    secLeft -= 1;
+    if (secLeft > 0) {
+      autoRestartNote.textContent = `Tự động nấu mẻ mới sau ${secLeft}s...`;
+    }
+  }, 1000);
+
+  autoRestartTimer = setTimeout(() => {
+    handleRestart();
+  }, 8000);
+}
+
+const soundFx = new SoundFXController();
+soundFx.setMuted(isMuted);
+
+const aiVoice = new AIVoiceController({
+  muted: isMuted,
+  onCaptionShow(text, tag) {
+    aiCaptionText.textContent = text;
+    aiEngineTag.textContent = tag;
+    aiCaptionBox.classList.remove('hidden');
+  },
+  onCaptionHide() {
+    aiCaptionBox.classList.add('hidden');
+  }
+});
+
+const game = new TetBanhChungGame({
+  canvas,
+  stageContainer,
+  soundFx,
+  aiVoice,
+  autoLive: startAuto,
+  transparentBg: isTransparent,
+  onHudUpdate: updateHUD,
+  onGiftToast: showGiftToast,
+  onLiveChat: addLiveChat,
+  onRoundEnd: showEndModal
+});
+
+function handleRestart() {
+  clearAutoRestartTimers();
+  if (endModal.open) endModal.close();
+  game.resetGame();
+}
+
+document.getElementById('btnRestart').addEventListener('click', handleRestart);
+canvas.addEventListener('pointerdown', () => {
+  if (game.state.running) game.triggerAction('like', { user: 'Chủ Phòng', source: 'manual' });
+});
+
+game.start();
+
+// Socket.IO connection to Node backend
+const socket = typeof window.io === 'function' ? window.io() : null;
+
+if (socket) {
+  socket.on('game:action', (evt) => {
+    if (!evt?.action) return;
+    game.triggerAction(evt.action, {
+      user: evt.user || 'Người Xem',
+      avatarUrl: evt.avatarUrl || '',
+      coins: evt.coins,
+      giftName: evt.giftName || '',
+      likeCount: evt.likeCount || 0,
+      source: evt.source || 'tiktok'
+    });
+  });
+
+  socket.on('game:chat', (evt) => {
+    if (!evt?.text) return;
+    addLiveChat({
+      user: evt.user || 'Người Xem',
+      avatarUrl: evt.avatarUrl || '',
+      text: evt.text,
+      isHost: Boolean(evt.isHost)
+    });
+    if (Math.random() < 0.4) game.spawnTikTokHeart();
+  });
+
+  socket.on('tiktok:status', (status) => {
+    if (!status) return;
+    game.setStreamMetrics({
+      viewerCount: status.viewerCount,
+      totalLikes: status.totalLikes
+    });
+  });
+
+  socket.on('game:control', (cmd) => {
+    if (!cmd?.type) return;
+    switch (cmd.type) {
+      case 'restart':
+        handleRestart();
+        break;
+      case 'autoLive':
+        game.setAutoLive(Boolean(cmd.payload?.enabled));
+        break;
+      case 'sfx':
+        soundFx.setEnabled(Boolean(cmd.payload?.enabled));
+        break;
+      case 'aiVoice':
+        aiVoice.setEnabled(Boolean(cmd.payload?.enabled), Boolean(cmd.payload?.announce) && !isPreview);
+        break;
+      case 'voiceChange':
+        aiVoice.setVoice(cmd.payload?.voiceName);
+        break;
+      case 'speak':
+        if (cmd.payload?.text) {
+          if (!aiVoice.enabled) aiVoice.setEnabled(true, false);
+          aiVoice.enqueue(cmd.payload.text, cmd.payload.mood || 'sarcastic', true);
+          addLiveChat({ user: 'MC AI', text: cmd.payload.text, isHost: true });
+        }
+        break;
+      case 'transparentBg':
+        game.setTransparentBg(Boolean(cmd.payload?.enabled));
+        vignetteLayer.classList.toggle('hidden', Boolean(cmd.payload?.enabled));
+        break;
+    }
+  });
+
+  if (!isPreview) {
+    setInterval(() => {
+      socket.emit('overlay:telemetry', game.getTelemetry());
+    }, 500);
+  }
+}

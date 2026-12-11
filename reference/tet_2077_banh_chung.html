@@ -1,0 +1,3058 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>TẾT 2077: Giải Cứu Nồi Bánh Chưng - TikTok Live Realistic & AI Voice</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js tạo hiệu ứng âm thanh môi trường: lửa cháy, pháo nổ, trống lân, pháo hoa -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Font Inter & Be Vietnam Pro tinh tế, sắc nét giống giao diện ứng dụng thật -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;1,500&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --studio-bg: #0b0c10;
+            --studio-panel: #14161c;
+            --studio-border: rgba(255, 255, 255, 0.08);
+            --tiktok-rose: #fe2c55;
+            --warm-gold: #f5c26b;
+        }
+
+        body {
+            font-family: 'Be Vietnam Pro', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: var(--studio-bg);
+            background-image:
+                radial-gradient(ellipse at 20% 0%, rgba(180, 62, 32, 0.14) 0%, transparent 50%),
+                radial-gradient(ellipse at 85% 100%, rgba(254, 44, 85, 0.08) 0%, transparent 45%);
+            color: #f3f4f6;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Khung điện thoại chuẩn TikTok Live 9:16 giống màn hình smartphone thật */
+        .phone-bezel {
+            position: relative;
+            width: 100%;
+            max-width: 396px;
+            aspect-ratio: 9 / 16;
+            max-height: 86vh;
+            background: #06070a;
+            border-radius: 34px;
+            padding: 6px;
+            box-shadow:
+                0 0 0 1px rgba(255, 255, 255, 0.14),
+                0 25px 65px rgba(0, 0, 0, 0.85),
+                0 0 40px rgba(217, 119, 6, 0.12);
+        }
+
+        .tiktok-screen {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            border-radius: 28px;
+            overflow: hidden;
+            background: #08090d;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Hiệu ứng lớp kính mờ mờ ảo chuẩn iOS / TikTok thật */
+        .tk-glass {
+            background: rgba(12, 13, 18, 0.48);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* Hiệu ứng mờ dần phía trên khung chat giống TikTok Live */
+        .chat-fade-mask {
+            mask-image: linear-gradient(to top, rgba(0, 0, 0, 1) 72%, rgba(0, 0, 0, 0) 100%);
+            -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 1) 72%, rgba(0, 0, 0, 0) 100%);
+        }
+
+        /* Animation thông báo quà tặng kiểu TikTok Live trượt từ cạnh trái */
+        @keyframes giftToastIn {
+            0% { transform: translateX(-110%); opacity: 0; }
+            12% { transform: translateX(0); opacity: 1; }
+            84% { transform: translateX(0); opacity: 1; }
+            100% { transform: translateX(-20px); opacity: 0; }
+        }
+        .gift-toast {
+            animation: giftToastIn 3.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        /* Animation sóng âm AI Voice đang nói */
+        @keyframes voiceBar {
+            0%, 100% { height: 4px; }
+            50% { height: 14px; }
+        }
+        .ai-wave span {
+            display: inline-block;
+            width: 2.5px;
+            border-radius: 99px;
+            background: #f5c26b;
+            animation: voiceBar 0.7s ease-in-out infinite;
+        }
+        .ai-wave span:nth-child(2) { animation-delay: 0.15s; }
+        .ai-wave span:nth-child(3) { animation-delay: 0.3s; }
+        .ai-wave span:nth-child(4) { animation-delay: 0.45s; }
+
+        /* Hiệu ứng chat xuất hiện mượt */
+        @keyframes chatSlideUp {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .chat-line {
+            animation: chatSlideUp 0.22s ease-out forwards;
+        }
+
+        /* Nút bấm Studio mượt, thực dụng */
+        .studio-btn {
+            transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+            user-select: none;
+        }
+        .studio-btn:hover {
+            border-color: rgba(255, 255, 255, 0.22);
+        }
+        .studio-btn:active {
+            transform: scale(0.97);
+        }
+
+        /* Lớp hạt film mờ tinh tế giúp khung hình camera đêm có chiều sâu */
+        .camera-vignette {
+            pointer-events: none;
+            background: radial-gradient(circle at 50% 55%, transparent 56%, rgba(0, 0, 0, 0.52) 100%);
+        }
+
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.15); border-radius: 99px; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-2 sm:p-4">
+
+    <!-- THANH ĐIỀU KHIỂN STUDIO PHÍA TRÊN (PHONG CÁCH TIKTOK LIVE STUDIO) -->
+    <header class="w-full max-w-5xl flex flex-wrap items-center justify-between gap-2 mb-3 px-1">
+        <div class="flex items-center gap-3">
+            <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#fe2c55] text-white text-[11px] font-bold tracking-wide shadow-sm">
+                <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>
+                LIVE STUDIO
+            </div>
+            <div>
+                <h1 class="text-sm sm:text-base font-bold text-white tracking-tight">
+                    Tết 2077: Canh Nồi Bánh Chưng Đêm 30
+                </h1>
+                <p class="text-[11px] text-zinc-400 hidden sm:block">
+                    Chế độ AR Camera Thực Tế • Tích hợp Giọng Đọc AI Bình Luận Viên
+                </p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <!-- Bật/Tắt Hiệu Ứng Âm Thanh Môi Trường -->
+            <button id="btnSfx" class="studio-btn px-3 py-1.5 rounded-xl bg-[#181a21] border border-white/10 text-xs font-semibold text-zinc-200 flex items-center gap-1.5">
+                <span id="sfxDot" class="w-2 h-2 rounded-full bg-zinc-500"></span>
+                <span id="sfxLabel">Âm thanh: TẮT</span>
+            </button>
+
+            <!-- Bật/Tắt Tự Động Giả Lập Người Xem -->
+            <button id="btnAutoLive" class="studio-btn px-3 py-1.5 rounded-xl bg-emerald-600/20 border border-emerald-500/40 text-xs font-semibold text-emerald-300 flex items-center gap-1.5">
+                <span id="autoDot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span id="autoLabel">Auto Phòng Live: BẬT</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- KHU VỰC CHÍNH: ĐIỆN THOẠI TIKTOK LIVE (TRÁI) + BẢNG ĐẠO DIỄN & AI VOICE (PHẢI) -->
+    <main class="w-full max-w-5xl flex flex-col lg:flex-row items-center lg:items-start justify-center gap-5">
+
+        <!-- ========================================================= -->
+        <!-- 1. MÀN HÌNH ĐIỆN THOẠI TIKTOK LIVE 9:16 CHÂN THỰC        -->
+        <!-- ========================================================= -->
+        <section class="phone-bezel flex-shrink-0">
+            <div class="tiktok-screen" id="stageContainer">
+                <!-- Canvas đồ họa sân đêm 30 Tết + AR HUD -->
+                <canvas id="gameCanvas"></canvas>
+
+                <!-- Lớp tối góc ống kính Camera thật -->
+                <div class="absolute inset-0 camera-vignette z-10"></div>
+
+                <!-- PHẦN ĐẦU GIAO DIỆN TIKTOK LIVE THẬT -->
+                <div class="absolute top-0 left-0 right-0 px-3 pt-3 pb-2 z-20 pointer-events-none flex flex-col gap-2">
+                    <!-- Hàng 1: Avatar Chủ Phòng + Nút Follow + Số mắt xem -->
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 tk-glass pl-1 pr-2.5 py-1 rounded-full">
+                            <!-- Avatar chủ kênh vẽ SVG chân thực -->
+                            <div class="w-8 h-8 rounded-full p-[1.5px] bg-gradient-to-tr from-[#fe2c55] via-amber-400 to-[#fe2c55] flex-shrink-0">
+                                <div class="w-full h-full rounded-full bg-[#1e120d] flex items-center justify-center overflow-hidden">
+                                    <svg viewBox="0 0 36 36" class="w-full h-full">
+                                        <defs>
+                                            <radialGradient id="avGlow" cx="50%" cy="60%" r="55%">
+                                                <stop offset="0%" stop-color="#f59e0b"/>
+                                                <stop offset="100%" stop-color="#451a03"/>
+                                            </radialGradient>
+                                        </defs>
+                                        <rect width="36" height="36" fill="url(#avGlow)"/>
+                                        <rect x="9" y="13" width="18" height="14" rx="2" fill="#15803d" stroke="#fde047" stroke-width="1.2"/>
+                                        <line x1="18" y1="13" x2="18" y2="27" stroke="#fef08a" stroke-width="1"/>
+                                        <line x1="9" y1="20" x2="27" y2="20" stroke="#fef08a" stroke-width="1"/>
+                                    </svg>
+                                </div>
+                            </div>
+                            <div class="leading-tight mr-1">
+                                <div class="text-[11px] font-bold text-white tracking-tight">Bếp Tết 2077</div>
+                                <div class="text-[10px] text-zinc-300 font-medium flex items-center gap-1">
+                                    <svg class="w-2.5 h-2.5 text-[#fe2c55] fill-current" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+                                    <span id="likeCounter">18.4K</span>
+                                </div>
+                            </div>
+                            <span class="px-2 py-0.5 rounded-full bg-[#fe2c55] text-[10px] font-bold text-white">Follow</span>
+                        </div>
+
+                        <!-- Cụm mắt xem + avatar top donor giống TikTok thật -->
+                        <div class="flex items-center gap-1.5">
+                            <div class="flex -space-x-1.5">
+                                <span class="w-6 h-6 rounded-full bg-amber-700 border border-black/60 text-[9px] font-bold flex items-center justify-center text-amber-100">M</span>
+                                <span class="w-6 h-6 rounded-full bg-rose-700 border border-black/60 text-[9px] font-bold flex items-center justify-center text-rose-100">L</span>
+                            </div>
+                            <div class="tk-glass px-2.5 py-1 rounded-full text-[11px] font-semibold text-white flex items-center gap-1">
+                                <svg class="w-3 h-3 text-zinc-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                                <span id="viewerCounter">2.6K</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Hàng 2: Thanh AR Camera Telemetry (Nhỏ gọn, thanh lịch, không lố màu) -->
+                    <div class="tk-glass rounded-2xl px-3 py-2 flex flex-col gap-1.5">
+                        <div class="flex items-center justify-between text-[10px]">
+                            <div class="flex items-center gap-1.5 font-semibold text-amber-200">
+                                <span class="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse"></span>
+                                <span>ĐỘ BỀN NỒI BÁNH CHƯNG</span>
+                                <span id="potShieldBadge" class="hidden px-1.5 py-0.2 rounded bg-sky-500/25 border border-sky-400/50 text-[9px] text-sky-200">KHIÊN LÌ XÌ</span>
+                            </div>
+                            <span id="timerDisplay" class="font-mono font-bold text-white text-[11px] tracking-wider">01:30</span>
+                        </div>
+
+                        <!-- Thanh máu nồi tinh tế -->
+                        <div class="w-full h-2 bg-black/50 rounded-full overflow-hidden border border-white/10">
+                            <div id="potHpBar" class="h-full bg-gradient-to-r from-emerald-500 to-amber-300 transition-all duration-300 rounded-full" style="width: 100%;"></div>
+                        </div>
+
+                        <div class="flex items-center justify-between text-[10px] text-zinc-300">
+                            <div class="flex items-center gap-2 flex-1 mr-3">
+                                <span class="text-amber-300/90 font-medium whitespace-nowrap">Độ chín:</span>
+                                <div class="flex-1 h-1 bg-white/10 rounded-full overflow-hidden">
+                                    <div id="cookProgressBar" class="h-full bg-gradient-to-r from-orange-500 to-amber-200 transition-all duration-300" style="width: 0%;"></div>
+                                </div>
+                                <span id="cookPercentText" class="font-mono font-semibold text-amber-200">0%</span>
+                            </div>
+                            <span id="potHpText" class="font-mono text-[9.5px] text-zinc-300">1000 HP</span>
+                        </div>
+                    </div>
+
+                    <!-- Hàng 3: Bảng Top 1 Gifter + Trạng thái đóng băng / AI MC đang nói -->
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="tk-glass px-2.5 py-0.5 rounded-full text-[10px] text-amber-200 font-medium truncate max-w-[62%]">
+                            Top 1: <span id="mvpName" class="text-white font-semibold">Chưa có</span>
+                        </div>
+                        <div id="freezeAlert" class="hidden px-2 py-0.5 rounded-full bg-sky-500/80 text-[10px] font-bold text-white shadow">
+                            ĐÓNG BĂNG KPI
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PHỤ ĐỀ & SÓNG ÂM GIỌNG ĐỌC AI MC TRỰC TIẾP (HIỆN KHI AI ĐANG BÌNH LUẬN) -->
+                <div id="aiCaptionBox" class="hidden absolute top-[156px] left-3 right-3 z-30 pointer-events-none transition-opacity duration-300">
+                    <div class="tk-glass border-amber-400/35 rounded-2xl px-3 py-2 flex items-center gap-2.5 shadow-lg">
+                        <div class="ai-wave flex items-center gap-[2px] h-4 flex-shrink-0">
+                            <span></span><span></span><span></span><span></span>
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <div class="text-[9px] font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+                                <span>AI MC LIVESTREAM</span>
+                                <span id="aiEngineTag" class="px-1 rounded bg-amber-400/20 text-[8px] text-amber-200">GEMINI VOICE</span>
+                            </div>
+                            <p id="aiCaptionText" class="text-[11px] text-white/95 font-medium leading-snug line-clamp-2"></p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- THÔNG BÁO QUÀ TẶNG KIỂU TIKTOK LIVE (TRƯỢT TỪ BÊN TRÁI) -->
+                <div id="giftToastContainer" class="absolute bottom-[172px] left-3 right-12 z-30 pointer-events-none flex flex-col gap-1.5 items-start"></div>
+
+                <!-- KHUNG BÌNH LUẬN TRỰC TIẾP GIỐNG TIKTOK THẬT (GÓC DƯỚI TRÁI) -->
+                <div class="absolute bottom-[54px] left-3 right-14 z-20 pointer-events-none max-h-[112px] overflow-hidden chat-fade-mask flex flex-col justify-end gap-1" id="liveChatFeed">
+                </div>
+
+                <!-- THANH NHẬP BÌNH LUẬN MÔ PHỎNG ĐÁY TIKTOK LIVE -->
+                <div class="absolute bottom-2.5 left-3 right-3 z-20 pointer-events-none flex items-center gap-2">
+                    <div class="flex-1 tk-glass rounded-full px-3.5 py-1.5 text-[11px] text-zinc-300/80 flex items-center justify-between">
+                        <span>Chạm màn hình để tiếp lửa...</span>
+                    </div>
+                    <!-- Icon Hoa hồng / Quà / Chia sẻ giống TikTok -->
+                    <div class="w-8 h-8 rounded-full tk-glass flex items-center justify-center text-rose-400">
+                        <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M20 12v10H4V12h16zm1-6H3v4h18V6zm-6.5-4C13.1 2 12 3.1 12 4.5 12 3.1 10.9 2 9.5 2 8.1 2 7 3.1 7 4.5 7 5.3 7.4 6 8 6h8c.6 0 1-.7 1-1.5C17 3.1 15.9 2 14.5 2z"/></svg>
+                    </div>
+                    <div class="w-8 h-8 rounded-full tk-glass flex items-center justify-center text-amber-300">
+                        <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+                    </div>
+                </div>
+
+                <!-- MÀN HÌNH KẾT THÚC VÁN & RÚT QUẺ ĐẦU NĂM -->
+                <div id="endModal" class="hidden absolute inset-0 bg-black/80 backdrop-blur-md z-40 flex flex-col items-center justify-center p-5 text-center">
+                    <div class="w-full bg-[#161419]/95 border border-amber-400/35 rounded-3xl p-5 shadow-2xl">
+                        <div id="endBadge" class="inline-block px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-[10px] font-bold uppercase tracking-widest text-amber-300 mb-2">
+                            KẾT THÚC PHIÊN NẤU
+                        </div>
+                        <h2 id="endTitle" class="text-xl font-extrabold text-white tracking-tight mb-1.5">
+                            Bánh Chưng Đã Chín Tới!
+                        </h2>
+                        <p id="endSubtitle" class="text-xs text-zinc-300 leading-relaxed mb-4">
+                            Nồi bánh chưng đêm 30 đã giữ trọn lửa hồng bất chấp mọi sóng gió cuối năm.
+                        </p>
+
+                        <!-- Quẻ Xăm Đầu Năm -->
+                        <div class="bg-gradient-to-b from-amber-950/50 to-stone-900/80 border border-amber-500/30 rounded-2xl p-3.5 mb-4">
+                            <div class="text-[10px] font-bold uppercase tracking-widest text-amber-400 mb-1">
+                                QUẺ LỘC ĐẦU XUÂN CHO PHÒNG LIVE
+                            </div>
+                            <div id="fortuneTitle" class="text-sm font-bold text-amber-100 mb-1">
+                                QUẺ THƯỢNG THƯỢNG — ĐẠI CÁT
+                            </div>
+                            <div id="fortuneText" class="text-xs text-zinc-300 italic leading-relaxed">
+                                "Năm mới hanh thông, lương thưởng khởi sắc, vạn sự an lành."
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2 text-xs mb-4">
+                            <div class="bg-white/[0.04] rounded-xl p-2.5 border border-white/10">
+                                <div class="text-zinc-400 text-[10px]">Mối nguy đã cản</div>
+                                <div id="statKillsEnd" class="text-base font-bold text-white mt-0.5">0</div>
+                            </div>
+                            <div class="bg-white/[0.04] rounded-xl p-2.5 border border-white/10">
+                                <div class="text-zinc-400 text-[10px]">Tổng Xu Phòng Live</div>
+                                <div id="statCoinsEnd" class="text-base font-bold text-amber-300 mt-0.5">0 Xu</div>
+                            </div>
+                        </div>
+
+                        <button id="btnRestart" class="studio-btn w-full py-3 rounded-2xl bg-[#fe2c55] hover:bg-[#e8254c] font-bold text-xs uppercase tracking-wider text-white shadow-lg">
+                            Nấu Mẻ Bánh Mới
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- 2. BẢNG ĐẠO DIỄN: GIỌNG ĐỌC AI & GIẢ LẬP QUÀ TIKTOK LIVE  -->
+        <!-- ========================================================= -->
+        <section class="w-full max-w-[440px] flex flex-col gap-3">
+
+            <!-- BẢNG ĐIỀU KHIỂN GIỌNG ĐỌC AI (GEMINI TTS TIẾNG VIỆT) -->
+            <div class="bg-[#14161c] border border-amber-500/25 rounded-2xl p-3.5 shadow-xl">
+                <div class="flex items-center justify-between gap-2 mb-2.5">
+                    <div class="flex items-center gap-2">
+                        <span class="w-7 h-7 rounded-lg bg-amber-500/15 border border-amber-400/30 flex items-center justify-center text-amber-300">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/><path d="M19 10v2a7 7 0 01-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+                        </span>
+                        <div>
+                            <h2 class="text-xs font-bold text-white">Giọng Đọc AI Bình Luận Viên</h2>
+                            <p id="aiStatusText" class="text-[10px] text-amber-300/90">Sẵn sàng • Bấm để bật giọng đọc Gemini AI</p>
+                        </div>
+                    </div>
+
+                    <button id="btnAiVoice" class="studio-btn px-3 py-1.5 rounded-xl bg-amber-500 text-zinc-950 font-bold text-xs shadow-sm">
+                        Bật Giọng AI
+                    </button>
+                </div>
+
+                <!-- Chọn chất giọng AI + Thử đọc câu tùy ý -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2">
+                    <select id="voiceSelect" class="bg-[#0d0f14] border border-white/10 rounded-xl px-2.5 py-1.5 text-xs text-zinc-200 outline-none focus:border-amber-400/60">
+                        <option value="Fenrir">Giọng Fenrir (MC Hào Hứng)</option>
+                        <option value="Puck">Giọng Puck (Trẻ Trung, Cà Khịa)</option>
+                        <option value="Aoede">Giọng Aoede (Duyên Dáng, Tự Nhiên)</option>
+                        <option value="Kore">Giọng Kore (Sắc Sảo, Dứt Khoát)</option>
+                        <option value="Sulafat">Giọng Sulafat (Trầm Ấm, Đêm 30)</option>
+                    </select>
+                    <button id="btnTestVoice" class="studio-btn px-2.5 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 text-xs font-semibold text-amber-200">
+                        Nghe thử MC AI chào phòng
+                    </button>
+                </div>
+
+                <!-- Nhập câu cà khịa để AI đọc ngay trên Live -->
+                <div class="flex items-center gap-2">
+                    <input
+                        id="customSpeechInput"
+                        type="text"
+                        maxlength="120"
+                        placeholder="Nhập lời muốn AI MC đọc lên sóng..."
+                        class="flex-1 bg-[#0d0f14] border border-white/10 focus:border-amber-400/60 rounded-xl px-3 py-1.5 text-xs text-zinc-100 outline-none"
+                    >
+                    <button id="btnSpeakCustom" class="studio-btn px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/35 text-xs font-bold text-amber-200 whitespace-nowrap">
+                        Đọc ngay
+                    </button>
+                </div>
+            </div>
+
+            <!-- NHẬP TÊN NGƯỜI XEM & THỐNG KÊ XU -->
+            <div class="bg-[#14161c] border border-white/10 rounded-2xl p-3.5 shadow-xl">
+                <div class="flex items-center justify-between gap-2 mb-2">
+                    <span class="text-xs font-bold text-zinc-200">Giả Lập Người Xem Tặng Quà</span>
+                    <span class="text-[11px] font-mono font-bold text-amber-300 bg-amber-500/10 px-2.5 py-0.5 rounded-full border border-amber-500/25">
+                        Tổng: <span id="totalCoinsDisplay">0</span> Xu
+                    </span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <label for="playerNameInput" class="text-xs text-zinc-400 whitespace-nowrap">Tên tài khoản:</label>
+                    <input
+                        id="playerNameInput"
+                        type="text"
+                        value="Minh Quân 2077"
+                        maxlength="18"
+                        class="w-full bg-[#0d0f14] border border-white/10 focus:border-rose-400/60 rounded-xl px-3 py-1.5 text-xs font-semibold text-white outline-none"
+                    >
+                </div>
+            </div>
+
+            <!-- KHO QUÀ PHE GIỮ TẾT (BẢO VỆ NỒI BÁNH CHƯNG) -->
+            <div class="bg-[#14161c] border border-white/10 rounded-2xl p-3.5 shadow-xl">
+                <div class="flex items-center justify-between mb-2.5">
+                    <h2 class="text-xs font-bold text-emerald-400 uppercase tracking-wider">Phe Giữ Lửa Đêm 30</h2>
+                    <span class="text-[10px] text-zinc-400">Hỗ trợ nấu chín & bảo vệ nồi</span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <!-- Thả tim / Tiếp củi -->
+                    <button onclick="triggerViewerAction('like')" class="studio-btn col-span-2 p-2.5 rounded-xl bg-emerald-950/40 hover:bg-emerald-950/65 border border-emerald-500/30 flex items-center justify-between text-left">
+                        <div>
+                            <div class="text-xs font-bold text-emerald-200">Thả Tim • Châm Thêm Củi Hồng</div>
+                            <div class="text-[10px] text-zinc-400 mt-0.5">Tăng lửa nấu chín & gọi dân làng tiếp ứng</div>
+                        </div>
+                        <span class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-[10px] font-bold text-emerald-300">MIỄN PHÍ</span>
+                    </button>
+
+                    <!-- 1 Xu: Tràng Pháo Đỏ -->
+                    <button onclick="triggerViewerAction('firecracker')" class="studio-btn p-2.5 rounded-xl bg-[#1a1d26] hover:bg-[#222633] border border-white/10 text-left">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-xs font-bold text-rose-300">Tràng Pháo Đỏ</span>
+                            <span class="text-[10px] font-mono font-bold text-amber-300">1 Xu</span>
+                        </div>
+                        <div class="text-[10px] text-zinc-400 leading-snug">Đốt liên hoàn đẩy lùi đám kẹt xe & deadline</div>
+                    </button>
+
+                    <!-- 10 Xu: Đoàn Múa Lân -->
+                    <button onclick="triggerViewerAction('lion')" class="studio-btn p-2.5 rounded-xl bg-[#1a1d26] hover:bg-[#222633] border border-amber-500/25 text-left">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-xs font-bold text-amber-300">Múa Lân Sư Rồng</span>
+                            <span class="text-[10px] font-mono font-bold text-amber-300">10 Xu</span>
+                        </div>
+                        <div class="text-[10px] text-zinc-400 leading-snug">Lân truyền thống bọc LED xông ra quét sân</div>
+                    </button>
+
+                    <!-- 99 Xu: Cá Chép Vượt Vũ Môn -->
+                    <button onclick="triggerViewerAction('carp')" class="studio-btn p-2.5 rounded-xl bg-[#1a1d26] hover:bg-[#222633] border border-sky-500/25 text-left">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-xs font-bold text-sky-300">Cá Chép Phản Lực</span>
+                            <span class="text-[10px] font-mono font-bold text-amber-300">99 Xu</span>
+                        </div>
+                        <div class="text-[10px] text-zinc-400 leading-snug">Thả mưa Bao Lì Xì hồi máu + bật Khiên bảo vệ</div>
+                    </button>
+
+                    <!-- 500 Xu: Đại Pháo Giao Thừa -->
+                    <button onclick="triggerViewerAction('fireworks')" class="studio-btn p-2.5 rounded-xl bg-gradient-to-br from-amber-600/25 to-rose-700/25 hover:from-amber-600/35 hover:to-rose-700/35 border border-amber-400/50 text-left">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-xs font-bold text-amber-200">Pháo Hoa Giao Thừa</span>
+                            <span class="text-[10px] font-mono font-bold text-amber-300">500 Xu</span>
+                        </div>
+                        <div class="text-[10px] text-zinc-300 leading-snug">Điểm 00:00 xóa sổ 100% Boss + AI MC vinh danh</div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- KHO QUÀ PHE PHÁ TẾT (TẠO DRAMA & CÀ KHỊA) -->
+            <div class="bg-[#14161c] border border-white/10 rounded-2xl p-3.5 shadow-xl">
+                <div class="flex items-center justify-between mb-2.5">
+                    <h2 class="text-xs font-bold text-rose-400 uppercase tracking-wider">Phe Phá Bếp (Tạo Drama)</h2>
+                    <span class="text-[10px] text-zinc-400">Kích thích AI cà khịa nổ quà</span>
+                </div>
+
+                <div class="grid grid-cols-3 gap-2">
+                    <button onclick="triggerViewerAction('auntie')" class="studio-btn p-2.5 rounded-xl bg-[#1a1d26] hover:bg-rose-950/35 border border-white/10 text-left">
+                        <div class="text-[11px] font-bold text-pink-300 leading-tight">Cô Hàng Xóm</div>
+                        <div class="text-[9.5px] text-zinc-400 mt-1 leading-snug">Soi đèn hỏi lương & chuyện cưới</div>
+                        <div class="mt-1.5 text-[10px] font-mono font-bold text-amber-300">15 Xu</div>
+                    </button>
+
+                    <button onclick="triggerViewerAction('boss_kpi')" class="studio-btn p-2.5 rounded-xl bg-[#1a1d26] hover:bg-sky-950/35 border border-white/10 text-left">
+                        <div class="text-[11px] font-bold text-sky-300 leading-tight">Sếp Giao KPI</div>
+                        <div class="text-[9.5px] text-zinc-400 mt-1 leading-snug">Đóng băng toàn bộ người giữ bếp</div>
+                        <div class="mt-1.5 text-[10px] font-mono font-bold text-amber-300">30 Xu</div>
+                    </button>
+
+                    <button onclick="triggerViewerAction('mecha_nian')" class="studio-btn p-2.5 rounded-xl bg-[#1a1d26] hover:bg-red-950/40 border border-rose-500/30 text-left">
+                        <div class="text-[11px] font-bold text-rose-300 leading-tight">Quái Niên Thép</div>
+                        <div class="text-[9.5px] text-zinc-400 mt-1 leading-snug">Siêu Boss cơ khí tấn công nồi bánh</div>
+                        <div class="mt-1.5 text-[10px] font-mono font-bold text-amber-300">99 Xu</div>
+                    </button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        /**
+         * =====================================================================
+         * PHẦN 1: HỆ THỐNG GIỌNG ĐỌC AI TIẾNG VIỆT (GEMINI 2.5 FLASH TTS API)
+         * - Chuyển đổi PCM 16-bit sang WAV phát mượt trên mọi trình duyệt
+         * - Có hàng đợi thông minh, ưu tiên sự kiện lớn, backoff chống nghẽn
+         * - Tự động dự phòng giọng trình duyệt nếu mất mạng
+         * =====================================================================
+         */
+        const AIVoiceMC = {
+            enabled: false,
+            voiceName: 'Fenrir',
+            queue: [],
+            isProcessing: false,
+            currentAudio: null,
+            lastSpokenAt: 0,
+            captionTimer: null,
+
+            setStatus(msg, isLive = false) {
+                const el = document.getElementById('aiStatusText');
+                if (el) {
+                    el.textContent = msg;
+                    el.className = isLive ? "text-[10px] text-emerald-400 font-semibold" : "text-[10px] text-amber-300/90";
+                }
+            },
+
+            showCaption(text, engineLabel = "GEMINI AI") {
+                const box = document.getElementById('aiCaptionBox');
+                const txt = document.getElementById('aiCaptionText');
+                const tag = document.getElementById('aiEngineTag');
+                if (!box || !txt) return;
+                txt.textContent = text;
+                if (tag) tag.textContent = engineLabel;
+                box.classList.remove('hidden');
+                if (this.captionTimer) clearTimeout(this.captionTimer);
+            },
+
+            hideCaption() {
+                const box = document.getElementById('aiCaptionBox');
+                if (box) box.classList.add('hidden');
+            },
+
+            toggle() {
+                this.enabled = !this.enabled;
+                const btn = document.getElementById('btnAiVoice');
+                if (this.enabled) {
+                    btn.textContent = "Đang Bật AI";
+                    btn.className = "studio-btn px-3 py-1.5 rounded-xl bg-emerald-500 text-zinc-950 font-bold text-xs shadow-sm";
+                    this.setStatus("Đã kích hoạt • MC AI sẵn sàng lên sóng", true);
+                    this.enqueue("Xin chào bà con đang có mặt trong bếp bánh chưng đêm ba mươi! Thả tim tiếp củi giữ lửa ngay nào!", "excited", true);
+                } else {
+                    btn.textContent = "Bật Giọng AI";
+                    btn.className = "studio-btn px-3 py-1.5 rounded-xl bg-amber-500 text-zinc-950 font-bold text-xs shadow-sm";
+                    this.stopAll();
+                    this.setStatus("Đang tắt • Bấm để bật giọng đọc Gemini AI", false);
+                }
+            },
+
+            stopAll() {
+                this.queue = [];
+                if (this.currentAudio) {
+                    try { this.currentAudio.pause(); } catch (e) {}
+                    this.currentAudio = null;
+                }
+                if ('speechSynthesis' in window) {
+                    try { window.speechSynthesis.cancel(); } catch (e) {}
+                }
+                this.isProcessing = false;
+                this.hideCaption();
+            },
+
+            /**
+             * Đưa câu thoại vào hàng đợi đọc AI.
+             * priority = true (quà lớn / Boss / câu người dùng gõ) sẽ được ưu tiên đọc ngay.
+             */
+            enqueue(text, mood = "excited", priority = false) {
+                if (!this.enabled || !text) return;
+                const now = Date.now();
+                // Hạn chế đọc quá dày với sự kiện thường (tối thiểu cách 4.5s)
+                if (!priority && (now - this.lastSpokenAt < 4500 || this.queue.length >= 1)) {
+                    return;
+                }
+                if (priority) {
+                    // Giữ tối đa 2 câu ưu tiên để giọng đọc luôn bám sát thời gian thực
+                    this.queue = this.queue.slice(0, 1);
+                    this.queue.unshift({ text, mood });
+                } else {
+                    this.queue.push({ text, mood });
+                }
+                if (!this.isProcessing) {
+                    this.processNext();
+                }
+            },
+
+            async processNext() {
+                if (!this.enabled || this.queue.length === 0) {
+                    this.isProcessing = false;
+                    this.hideCaption();
+                    if (this.enabled) this.setStatus("Đang trực sóng • Chờ sự kiện mới...", true);
+                    return;
+                }
+
+                this.isProcessing = true;
+                const item = this.queue.shift();
+                this.lastSpokenAt = Date.now();
+                this.setStatus("Đang tạo giọng nói Gemini AI...", true);
+
+                try {
+                    const wavUrl = await this.fetchGeminiTTS(item.text, item.mood);
+                    if (!this.enabled) {
+                        URL.revokeObjectURL(wavUrl);
+                        return;
+                    }
+                    this.setStatus("MC AI đang nói trên sóng...", true);
+                    this.showCaption(item.text, `GEMINI • ${this.voiceName.toUpperCase()}`);
+                    await this.playAudioUrl(wavUrl);
+                    URL.revokeObjectURL(wavUrl);
+                } catch (err) {
+                    // Dự phòng giọng đọc trình duyệt nếu API tạm gián đoạn
+                    if (this.enabled) {
+                        this.showCaption(item.text, "GIỌNG DỰ PHÒNG");
+                        await this.speakBrowserFallback(item.text);
+                    }
+                }
+
+                this.processNext();
+            },
+
+            async fetchGeminiTTS(text, mood) {
+                let stylePrefix = "Đọc bằng tiếng Việt tự nhiên, sôi nổi như MC livestream TikTok chuyên nghiệp: ";
+                if (mood === "dramatic") {
+                    stylePrefix = "Đọc bằng tiếng Việt giọng gấp gáp, kịch tính và hài hước: ";
+                } else if (mood === "sarcastic") {
+                    stylePrefix = "Đọc bằng tiếng Việt giọng cà khịa vui nhộn, nhấn nhá dí dỏm: ";
+                } else if (mood === "celebrate") {
+                    stylePrefix = "Đọc bằng tiếng Việt giọng vỡ òa hân hoan chúc mừng năm mới: ";
+                }
+
+                const payload = {
+                    contents: [{
+                        parts: [{ text: stylePrefix + text }]
+                    }],
+                    generationConfig: {
+                        responseModalities: ["AUDIO"],
+                        speechConfig: {
+                            voiceConfig: {
+                                prebuiltVoiceConfig: { voiceName: this.voiceName }
+                            }
+                        }
+                    },
+                    model: "gemini-2.5-flash-preview-tts"
+                };
+
+                const apiKey = ""; // Tự động cấp khóa khi chạy trong môi trường Canvas
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`;
+
+                // Exponential backoff: 1s, 2s, 4s
+                const delays = [1000, 2000, 4000];
+                let lastErr = null;
+                for (let attempt = 0; attempt <= delays.length; attempt++) {
+                    try {
+                        const response = await fetch(apiUrl, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload)
+                        });
+                        if (!response.ok) {
+                            throw new Error(`HTTP ${response.status}`);
+                        }
+                        const result = await response.json();
+                        const part = result?.candidates?.[0]?.content?.parts?.[0];
+                        const audioData = part?.inlineData?.data;
+                        const mimeType = part?.inlineData?.mimeType || "audio/L16;rate=24000";
+
+                        if (!audioData || !mimeType.startsWith("audio/")) {
+                            throw new Error("Missing audio data");
+                        }
+
+                        const rateMatch = mimeType.match(/rate=(\d+)/);
+                        const sampleRate = rateMatch ? parseInt(rateMatch[1], 10) : 24000;
+                        const pcmBuffer = base64ToArrayBuffer(audioData);
+                        const pcm16 = new Int16Array(pcmBuffer);
+                        const wavBlob = pcmToWav(pcm16, sampleRate);
+                        return URL.createObjectURL(wavBlob);
+                    } catch (e) {
+                        lastErr = e;
+                        if (attempt < delays.length) {
+                            await new Promise(r => setTimeout(r, delays[attempt]));
+                        }
+                    }
+                }
+                throw lastErr || new Error("TTS failed");
+            },
+
+            playAudioUrl(url) {
+                return new Promise((resolve) => {
+                    const audio = new Audio(url);
+                    this.currentAudio = audio;
+                    audio.volume = 0.95;
+                    const done = () => {
+                        if (this.currentAudio === audio) this.currentAudio = null;
+                        resolve();
+                    };
+                    audio.onended = done;
+                    audio.onerror = done;
+                    audio.play().catch(done);
+                });
+            },
+
+            speakBrowserFallback(text) {
+                return new Promise((resolve) => {
+                    if (!('speechSynthesis' in window)) {
+                        setTimeout(resolve, 1800);
+                        return;
+                    }
+                    try {
+                        window.speechSynthesis.cancel();
+                        const utter = new SpeechSynthesisUtterance(text);
+                        utter.lang = 'vi-VN';
+                        utter.rate = 1.08;
+                        const voices = window.speechSynthesis.getVoices();
+                        const viVoice = voices.find(v => v.lang.toLowerCase().includes('vi'));
+                        if (viVoice) utter.voice = viVoice;
+                        utter.onend = () => resolve();
+                        utter.onerror = () => resolve();
+                        window.speechSynthesis.speak(utter);
+                    } catch (e) {
+                        resolve();
+                    }
+                });
+            }
+        };
+
+        // Hàm tiện ích chuyển đổi Base64 PCM16 -> WAV Blob chuẩn
+        function base64ToArrayBuffer(base64) {
+            const binaryStr = atob(base64);
+            const len = binaryStr.length;
+            const bytes = new Uint8Array(len);
+            for (let i = 0; i < len; i++) {
+                bytes[i] = binaryStr.charCodeAt(i);
+            }
+            return bytes.buffer;
+        }
+
+        function pcmToWav(pcm16, sampleRate = 24000) {
+            const numChannels = 1;
+            const bitsPerSample = 16;
+            const byteRate = sampleRate * numChannels * (bitsPerSample / 8);
+            const blockAlign = numChannels * (bitsPerSample / 8);
+            const dataSize = pcm16.length * 2;
+            const buffer = new ArrayBuffer(44 + dataSize);
+            const view = new DataView(buffer);
+
+            const writeStr = (offset, str) => {
+                for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+            };
+
+            writeStr(0, 'RIFF');
+            view.setUint32(4, 36 + dataSize, true);
+            writeStr(8, 'WAVE');
+            writeStr(12, 'fmt ');
+            view.setUint32(16, 16, true);
+            view.setUint16(20, 1, true); // PCM
+            view.setUint16(22, numChannels, true);
+            view.setUint32(24, sampleRate, true);
+            view.setUint32(28, byteRate, true);
+            view.setUint16(32, blockAlign, true);
+            view.setUint16(34, bitsPerSample, true);
+            writeStr(36, 'data');
+            view.setUint32(40, dataSize, true);
+
+            let offset = 44;
+            for (let i = 0; i < pcm16.length; i++, offset += 2) {
+                view.setInt16(offset, pcm16[i], true);
+            }
+            return new Blob([buffer], { type: 'audio/wav' });
+        }
+
+        /**
+         * =====================================================================
+         * PHẦN 2: ÂM THANH MÔI TRƯỜNG & HIỆU ỨNG (TONE.JS - TIẾNG PHÁO, TRỐNG LÂN)
+         * =====================================================================
+         */
+        const SoundFX = {
+            enabled: false,
+            ready: false,
+            drum: null,
+            crackle: null,
+            chime: null,
+            bass: null,
+
+            async init() {
+                if (this.ready) return;
+                try {
+                    await Tone.start();
+                    this.drum = new Tone.MembraneSynth({
+                        pitchDecay: 0.05,
+                        octaves: 3,
+                        envelope: { attack: 0.002, decay: 0.22, sustain: 0 }
+                    }).toDestination();
+                    this.drum.volume.value = -12;
+
+                    this.crackle = new Tone.NoiseSynth({
+                        noise: { type: 'brown' },
+                        envelope: { attack: 0.002, decay: 0.09, sustain: 0 }
+                    }).toDestination();
+                    this.crackle.volume.value = -16;
+
+                    this.chime = new Tone.PolySynth(Tone.Synth, {
+                        oscillator: { type: 'sine' },
+                        envelope: { attack: 0.01, decay: 0.45, sustain: 0.02, release: 0.6 }
+                    }).toDestination();
+                    this.chime.volume.value = -14;
+
+                    this.bass = new Tone.Synth({
+                        oscillator: { type: 'triangle' },
+                        envelope: { attack: 0.02, decay: 0.35, sustain: 0.08, release: 0.3 }
+                    }).toDestination();
+                    this.bass.volume.value = -12;
+
+                    this.ready = true;
+                } catch (e) {}
+            },
+
+            toggle() {
+                this.enabled = !this.enabled;
+                if (this.enabled && !this.ready) this.init();
+                const dot = document.getElementById('sfxDot');
+                const label = document.getElementById('sfxLabel');
+                if (this.enabled) {
+                    dot.className = "w-2 h-2 rounded-full bg-amber-400";
+                    label.textContent = "Âm thanh: BẬT";
+                } else {
+                    dot.className = "w-2 h-2 rounded-full bg-zinc-500";
+                    label.textContent = "Âm thanh: TẮT";
+                }
+            },
+
+            playSpark() {
+                if (!this.enabled || !this.ready) return;
+                try { this.crackle.triggerAttackRelease("32n"); } catch (e) {}
+            },
+            playFirecracker() {
+                if (!this.enabled || !this.ready) return;
+                try {
+                    this.crackle.triggerAttackRelease("16n");
+                    this.drum.triggerAttackRelease("G3", "32n", "+0.03");
+                } catch (e) {}
+            },
+            playLionDrum() {
+                if (!this.enabled || !this.ready) return;
+                try {
+                    const t = Tone.now();
+                    this.drum.triggerAttackRelease("C2", "8n", t);
+                    this.drum.triggerAttackRelease("G2", "8n", t + 0.14);
+                    this.drum.triggerAttackRelease("C2", "8n", t + 0.28);
+                    this.crackle.triggerAttackRelease("8n", t + 0.32);
+                } catch (e) {}
+            },
+            playBossAlert() {
+                if (!this.enabled || !this.ready) return;
+                try {
+                    const t = Tone.now();
+                    this.bass.triggerAttackRelease("D2", "8n", t);
+                    this.bass.triggerAttackRelease("A1", "4n", t + 0.2);
+                } catch (e) {}
+            },
+            playChime() {
+                if (!this.enabled || !this.ready) return;
+                try { this.chime.triggerAttackRelease(["E5", "G#5", "B5"], "8n"); } catch (e) {}
+            },
+            playFirework() {
+                if (!this.enabled || !this.ready) return;
+                try {
+                    const t = Tone.now();
+                    this.drum.triggerAttackRelease("F1", "4n", t);
+                    this.crackle.triggerAttackRelease("4n", t + 0.04);
+                    this.chime.triggerAttackRelease(["C6", "E6", "G6"], "4n", t + 0.12);
+                } catch (e) {}
+            }
+        };
+
+        /**
+         * =====================================================================
+         * PHẦN 3: DỮ LIỆU VĂN HÓA TẾT & TRẠNG THÁI PHÒNG LIVE
+         * =====================================================================
+         */
+        const MOCK_USERS = [
+            "hoang_nam.hn", "thao_linh_sg", "duc_anh_99", "my_duyen_43",
+            "tuan_kiet_2k3", "ngoc_tram_tet", "khanh_vy_official", "hai_dang_tech",
+            "phuong_anh.vn", "quoc_bao_dev", "be_bap_2027", "minh_thu_bep"
+        ];
+
+        const AUNTIE_MESSAGES = [
+            "Lương tháng mấy chục củ rồi cháu?",
+            "Bao giờ dẫn người yêu về ra mắt?",
+            "Sao năm nay trông tròn trịa thế?",
+            "Con cô mới mua xe hơi đấy!",
+            "Thưởng Tết năm nay mấy tháng lương?"
+        ];
+
+        const LIVE_COMMENTS = [
+            "Nhìn nồi bánh chưng bốc khói ấm áp quá trời luôn 🥹",
+            "Cô hàng xóm lại hỏi lương kìa, đốt pháo đuổi cổ đi!",
+            "Giọng MC AI nghe cuốn thật sự haha",
+            "Tiếp củi phụ anh em ơi nồi sắp sôi mạnh rồi!",
+            "Trời ơi ai thả sếp giao KPI đêm 30 ác dữ vậy 😭",
+            "Đoàn múa lân chạy ra nhìn đã mắt quá!",
+            "Xin vía Cá Chép năm mới thuận buồm xuôi gió nhé"
+        ];
+
+        const FORTUNES = [
+            { title: "QUẺ THƯỢNG THƯỢNG — ĐẠI CÁT", text: "\"Năm mới sự nghiệp thăng hoa, tài lộc gõ cửa, sếp tự động duyệt nghỉ phép dài ngày.\"" },
+            { title: "QUẺ KHAI XUÂN PHÁT TÀI", text: "\"Tiền vào như nước sông Đà, đầu tư đâu thắng đó, cả năm bình an vô sự.\"" },
+            { title: "QUẺ NHÂN DUYÊN VIÊN MÃN", text: "\"Hết cảnh cô hàng xóm hỏi thăm, năm nay gặp đúng người thương chân thành.\"" },
+            { title: "QUẺ BÁNH CHƯNG TRÒN ĐẦY", text: "\"Gia đạo sum vầy, sức khỏe dồi dào, mọi dự định đều chín muồi rực rỡ.\"" }
+        ];
+
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const stageContainer = document.getElementById('stageContainer');
+
+        let W = 384;
+        let H = 682;
+        let lastTime = 0;
+
+        // Offscreen canvas lưu sẵn nền sân gạch tàu & mái ngói cổ để render 60fps cực mượt & chân thực
+        const bgCache = document.createElement('canvas');
+        const bgCtx = bgCache.getContext('2d');
+
+        const GAME_DURATION = 90;
+
+        const state = {
+            running: true,
+            autoLive: true,
+            timeLeft: GAME_DURATION,
+            cookProgress: 0,
+            potMaxHp: 1000,
+            potHp: 1000,
+            potShieldTimer: 0,
+            fireBoostTimer: 0,
+            freezeTimer: 0,
+            screenShake: 0,
+            skyFlash: 0,
+            midnightOverlay: 0,
+            vipName: "",
+            vipTimer: 0,
+
+            likes: 18420,
+            viewers: 2640,
+            totalCoins: 0,
+            kills: 0,
+            donors: {},
+
+            defenders: [],
+            enemies: [],
+            projectiles: [],
+            chatBubbles: [],
+            particles: [],
+            steamClouds: [],
+            embers: [],
+            paperScraps: [],
+            petals: [],
+            lions: [],
+            carps: [],
+            envelopes: [],
+            fireworkRockets: [],
+            floatingHearts: [],
+            floatingLabels: [],
+
+            enemySpawnTimer: 1.0,
+            autoEventTimer: 2.0,
+            bossSpawnedAt30: false
+        };
+
+        function getPotPos() {
+            return { x: W * 0.5, y: H * 0.74, r: Math.max(24, Math.min(W * 0.145, 56)) };
+        }
+
+        /**
+         * =====================================================================
+         * PHẦN 4: VẼ NỀN SÂN GẠCH TÀU ĐÊM 30 TẾT CHÂN THỰC (PROCEDURAL REALISM)
+         * =====================================================================
+         */
+        function buildRealisticBackground() {
+            // Đảm bảo kích thước luôn hữu hạn và dương để tránh NaN ở phép chia/modulo và createRadialGradient
+            const safeW = Number.isFinite(W) && W >= 10 ? W : 384;
+            const safeH = Number.isFinite(H) && H >= 10 ? H : 682;
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            bgCache.width = Math.max(1, Math.floor(safeW * dpr));
+            bgCache.height = Math.max(1, Math.floor(safeH * dpr));
+            bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            const horizonY = safeH * 0.30;
+
+            // 1. Bầu trời đêm 30 Tết sâu thẳm (xanh đêm chuyển sang ánh đèn phố ấm áp phía chân trời)
+            const skyGrad = bgCtx.createLinearGradient(0, 0, 0, horizonY + 30);
+            skyGrad.addColorStop(0, '#070912');
+            skyGrad.addColorStop(0.55, '#111424');
+            skyGrad.addColorStop(1, '#261a24');
+            bgCtx.fillStyle = skyGrad;
+            bgCtx.fillRect(0, 0, safeW, horizonY + 30);
+
+            // Ánh sáng thành phố 2077 mờ ảo xa xăm (bokeh & tháp cao tầng ẩn trong sương đêm)
+            bgCtx.fillStyle = 'rgba(20, 24, 38, 0.7)';
+            const towers = [
+                [0.06, 0.14, 24], [0.16, 0.10, 18], [0.28, 0.16, 28],
+                [0.68, 0.12, 22], [0.79, 0.08, 26], [0.90, 0.15, 22]
+            ];
+            for (const [tx, ty, tw] of towers) {
+                const bx = safeW * tx;
+                const by = safeH * ty;
+                bgCtx.fillRect(bx, by, tw, horizonY - by);
+                // Cửa sổ đèn LED rất nhỏ, dịu mắt
+                bgCtx.fillStyle = 'rgba(255, 210, 140, 0.18)';
+                for (let wy = by + 6; wy < horizonY - 12; wy += 8) {
+                    for (let wx = bx + 4; wx < bx + tw - 5; wx += 6) {
+                        if ((wx * wy) % 3 !== 0) bgCtx.fillRect(wx, wy, 2.5, 3);
+                    }
+                }
+                bgCtx.fillStyle = 'rgba(20, 24, 38, 0.7)';
+            }
+
+            // Ánh đèn Bokeh mờ ảo phía xa (như quay bằng ống kính khẩu độ lớn f/1.8)
+            const bokehColors = ['rgba(255,180,90,0.12)', 'rgba(255,95,85,0.10)', 'rgba(130,200,255,0.08)'];
+            for (let i = 0; i < 16; i++) {
+                const bx = (i * 73) % safeW;
+                const by = horizonY - 8 - ((i * 37) % 58);
+                const br = 6 + (i % 4) * 5;
+                if (!Number.isFinite(bx) || !Number.isFinite(by) || !Number.isFinite(br)) continue;
+                const g = bgCtx.createRadialGradient(bx, by, 0, bx, by, br);
+                g.addColorStop(0, bokehColors[i % bokehColors.length]);
+                g.addColorStop(1, 'rgba(0,0,0,0)');
+                bgCtx.fillStyle = g;
+                bgCtx.beginPath();
+                bgCtx.arc(bx, by, br, 0, Math.PI * 2);
+                bgCtx.fill();
+            }
+
+            // 2. Bờ tường & Mái ngói âm dương nhà cổ phía sau sân
+            const wallTop = horizonY - 12;
+            const wallBottom = horizonY + 34;
+            const wallGrad = bgCtx.createLinearGradient(0, wallTop, 0, wallBottom);
+            wallGrad.addColorStop(0, '#2a1d19');
+            wallGrad.addColorStop(1, '#1a1210');
+            bgCtx.fillStyle = wallGrad;
+            bgCtx.fillRect(0, wallTop, safeW, wallBottom - wallTop);
+
+            // Cổng gỗ / cánh cửa nhà truyền thống ở giữa tường với ánh đèn nhà ấm hắt ra
+            const doorW = safeW * 0.28;
+            const doorX = (safeW - doorW) / 2;
+            const doorGlow = bgCtx.createLinearGradient(doorX, wallTop, doorX, wallBottom);
+            doorGlow.addColorStop(0, '#7c2d12');
+            doorGlow.addColorStop(1, '#3b150b');
+            bgCtx.fillStyle = doorGlow;
+            bgCtx.fillRect(doorX, wallTop + 4, doorW, wallBottom - wallTop - 4);
+            // Nan cửa gỗ
+            bgCtx.strokeStyle = 'rgba(20, 10, 6, 0.7)';
+            bgCtx.lineWidth = 1.5;
+            for (let dx = doorX + 8; dx < doorX + doorW; dx += 10) {
+                bgCtx.beginPath();
+                bgCtx.moveTo(dx, wallTop + 4);
+                bgCtx.lineTo(dx, wallBottom);
+                bgCtx.stroke();
+            }
+            // Câu đối đỏ nhỏ hai bên cổng
+            bgCtx.fillStyle = '#991b1b';
+            bgCtx.fillRect(doorX - 10, wallTop + 6, 7, 30);
+            bgCtx.fillRect(doorX + doorW + 3, wallTop + 6, 7, 30);
+            bgCtx.fillStyle = 'rgba(253, 224, 71, 0.7)';
+            bgCtx.fillRect(doorX - 8, wallTop + 10, 3, 22);
+            bgCtx.fillRect(doorX + doorW + 5, wallTop + 10, 3, 22);
+
+            // Mái ngói xếp vảy phía trên tường
+            bgCtx.fillStyle = '#181113';
+            bgCtx.fillRect(0, wallTop - 7, safeW, 11);
+            bgCtx.strokeStyle = 'rgba(255, 200, 150, 0.14)';
+            bgCtx.lineWidth = 1;
+            for (let rx = 0; rx < safeW; rx += 14) {
+                bgCtx.beginPath();
+                bgCtx.arc(rx + 7, wallTop + 4, 7, Math.PI, 0);
+                bgCtx.stroke();
+            }
+
+            // 3. Mặt Sân Gạch Tàu Đỏ Thẫm (Phối cảnh 3D chân thực + vân gạch)
+            const floorGrad = bgCtx.createLinearGradient(0, wallBottom, 0, safeH);
+            floorGrad.addColorStop(0, '#181110');
+            floorGrad.addColorStop(0.45, '#241715');
+            floorGrad.addColorStop(0.82, '#2d1a16');
+            floorGrad.addColorStop(1, '#140c0b');
+            bgCtx.fillStyle = floorGrad;
+            bgCtx.fillRect(0, wallBottom, safeW, Math.max(1, safeH - wallBottom));
+
+            // Vẽ các hàng gạch lát sân có phối cảnh xa-gần
+            bgCtx.strokeStyle = 'rgba(8, 5, 4, 0.52)';
+            bgCtx.lineWidth = 1;
+            const floorSpan = Math.max(1, safeH - wallBottom);
+            let y = wallBottom;
+            let row = 0;
+            while (y < safeH) {
+                const progress = (y - wallBottom) / floorSpan;
+                const rowH = 11 + progress * 26;
+                bgCtx.beginPath();
+                bgCtx.moveTo(0, y);
+                bgCtx.lineTo(safeW, y);
+                bgCtx.stroke();
+
+                // Các đường mạch gạch dọc hội tụ nhẹ về điểm tụ giữa sân
+                const cols = 7;
+                const brickW = safeW / cols;
+                const offset = (row % 2) * (brickW * 0.5);
+                for (let c = -1; c <= cols + 1; c++) {
+                    const topX = c * brickW + offset;
+                    const skew = (topX - safeW / 2) * (0.04 + progress * 0.08);
+                    // Tạo biến thiên sắc độ gạch tự nhiên
+                    if ((c + row * 3) % 4 === 0) {
+                        bgCtx.fillStyle = 'rgba(255, 160, 110, 0.025)';
+                        bgCtx.fillRect(topX + skew, y, brickW, rowH);
+                    }
+                    bgCtx.beginPath();
+                    bgCtx.moveTo(topX + skew, y);
+                    bgCtx.lineTo(topX + skew * 1.15, y + rowH);
+                    bgCtx.stroke();
+                }
+                y += rowH;
+                row++;
+            }
+
+            // Vẽ chậu quất / cây cảnh mờ hai bên rìa tường
+            drawCornerPlant(bgCtx, 26, wallBottom + 6, 1);
+            drawCornerPlant(bgCtx, safeW - 26, wallBottom + 6, -1);
+
+            // Vẽ 2 cành Hoa Đào (trái) & Hoa Mai (phải) vươn vào khung hình ở góc trên
+            drawBlossomBranch(bgCtx, 0, safeH * 0.14, 1, '#f472b6', '#fbcfe8');
+            drawBlossomBranch(bgCtx, safeW, safeH * 0.16, -1, '#facc15', '#fef08a');
+        }
+
+        function drawCornerPlant(c, x, y, dir) {
+            c.save();
+            // Chậu sành nâu
+            c.fillStyle = '#3f2317';
+            c.beginPath();
+            c.moveTo(x - 14, y - 16);
+            c.lineTo(x + 14, y - 16);
+            c.lineTo(x + 10, y + 4);
+            c.lineTo(x - 10, y + 4);
+            c.closePath();
+            c.fill();
+            // Tán lá quất xanh thẫm
+            c.fillStyle = '#14331b';
+            c.beginPath();
+            c.arc(x, y - 28, 18, 0, Math.PI * 2);
+            c.fill();
+            // Quả quất vàng cam
+            c.fillStyle = '#ea580c';
+            const fruits = [[-7, -30], [5, -34], [8, -22], [-4, -20], [0, -39]];
+            for (const [fx, fy] of fruits) {
+                c.beginPath();
+                c.arc(x + fx * dir, y + fy, 2.6, 0, Math.PI * 2);
+                c.fill();
+            }
+            c.restore();
+        }
+
+        function drawBlossomBranch(c, startX, startY, dir, petalColor, coreColor) {
+            c.save();
+            c.strokeStyle = '#36211a';
+            c.lineCap = 'round';
+            c.lineWidth = 4;
+            c.beginPath();
+            c.moveTo(startX, startY);
+            c.quadraticCurveTo(startX + 45 * dir, startY + 12, startX + 95 * dir, startY - 8);
+            c.stroke();
+
+            c.lineWidth = 2.2;
+            c.beginPath();
+            c.moveTo(startX + 35 * dir, startY + 5);
+            c.quadraticCurveTo(startX + 58 * dir, startY + 26, startX + 82 * dir, startY + 22);
+            c.stroke();
+
+            const blossoms = [
+                [26, 2, 5.5], [48, 8, 6.5], [70, 2, 6], [92, -7, 5],
+                [56, 20, 5.5], [78, 22, 6], [36, -6, 4.5]
+            ];
+            for (const [bx, by, br] of blossoms) {
+                const px = startX + bx * dir;
+                const py = startY + by;
+                c.fillStyle = petalColor;
+                for (let k = 0; k < 5; k++) {
+                    const a = (k / 5) * Math.PI * 2;
+                    c.beginPath();
+                    c.arc(px + Math.cos(a) * br * 0.6, py + Math.sin(a) * br * 0.6, br * 0.55, 0, Math.PI * 2);
+                    c.fill();
+                }
+                c.fillStyle = coreColor;
+                c.beginPath();
+                c.arc(px, py, br * 0.3, 0, Math.PI * 2);
+                c.fill();
+            }
+            c.restore();
+        }
+
+        function resizeCanvas() {
+            const rect = stageContainer.getBoundingClientRect();
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            // Dự phòng kích thước chuẩn 9:16 nếu container chưa tính xong layout lúc window.onload
+            const nextW = Number.isFinite(rect.width) && rect.width >= 10 ? rect.width : 384;
+            const nextH = Number.isFinite(rect.height) && rect.height >= 10 ? rect.height : 682;
+            W = nextW;
+            H = nextH;
+            canvas.width = Math.max(1, Math.floor(W * dpr));
+            canvas.height = Math.max(1, Math.floor(H * dpr));
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            buildRealisticBackground();
+        }
+
+        function initAtmosphere() {
+            state.petals = [];
+            for (let i = 0; i < 16; i++) {
+                state.petals.push({
+                    x: Math.random() * W,
+                    y: Math.random() * H,
+                    size: 2.5 + Math.random() * 2.5,
+                    speedY: 14 + Math.random() * 20,
+                    sway: Math.random() * Math.PI * 2,
+                    color: Math.random() > 0.45 ? 'rgba(244, 114, 182, 0.75)' : 'rgba(250, 204, 21, 0.75)'
+                });
+            }
+            state.steamClouds = [];
+            state.embers = [];
+        }
+
+        function initDefenders() {
+            state.defenders = [];
+            const names = ["minh_nam", "thu_ha", "gia_huy", "ngoc_anh", "bao_lam"];
+            for (let i = 0; i < names.length; i++) addDefender(names[i], i);
+        }
+
+        function addDefender(name, idxOverride = null) {
+            if (state.defenders.length >= 10) {
+                const pick = state.defenders[Math.floor(Math.random() * state.defenders.length)];
+                pick.name = name;
+                pick.boostTimer = 6;
+                return;
+            }
+            const idx = idxOverride !== null ? idxOverride : state.defenders.length;
+            const angle = Math.PI + 0.3 + (idx / 9) * (Math.PI - 0.6);
+            const outfits = ['#b91c1c', '#d97706', '#047857', '#be123c', '#0369a1'];
+            state.defenders.push({
+                name,
+                angle,
+                phase: Math.random() * Math.PI * 2,
+                outfit: outfits[idx % outfits.length],
+                cooldown: Math.random() * 0.5,
+                boostTimer: 4
+            });
+        }
+
+        function resetGame() {
+            state.running = true;
+            state.timeLeft = GAME_DURATION;
+            state.cookProgress = 0;
+            state.potHp = state.potMaxHp;
+            state.potShieldTimer = 0;
+            state.fireBoostTimer = 0;
+            state.freezeTimer = 0;
+            state.screenShake = 0;
+            state.skyFlash = 0;
+            state.midnightOverlay = 0;
+            state.vipTimer = 0;
+            state.kills = 0;
+            state.bossSpawnedAt30 = false;
+
+            state.enemies = [];
+            state.projectiles = [];
+            state.chatBubbles = [];
+            state.particles = [];
+            state.paperScraps = [];
+            state.lions = [];
+            state.carps = [];
+            state.envelopes = [];
+            state.fireworkRockets = [];
+            state.floatingLabels = [];
+
+            initDefenders();
+            document.getElementById('endModal').classList.add('hidden');
+            addLiveChat("Bếp Tết 2077", "Mẻ bánh chưng mới đã lên bếp! Bà con thả tim tiếp củi giữ lửa nhé.", true);
+            AIVoiceMC.enqueue("Mẻ bánh chưng mới vừa bắc lên bếp củi rồi bà con ơi! Mọi người thả tim giữ lửa cùng nhau đón Giao Thừa nào!", "excited", true);
+            updateHUD();
+        }
+
+        /**
+         * =====================================================================
+         * PHẦN 5: GIAO DIỆN CHAT TIKTOK & THÔNG BÁO QUÀ TẶNG THẬT
+         * =====================================================================
+         */
+        function escapeHtml(str) {
+            return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+        }
+
+        function addLiveChat(user, text, isHost = false) {
+            const feed = document.getElementById('liveChatFeed');
+            const div = document.createElement('div');
+            const lv = 8 + (user.length * 7) % 35;
+            div.className = "chat-line bg-black/35 backdrop-blur-sm px-2.5 py-1 rounded-2xl text-[11px] leading-snug max-w-full break-words inline-block self-start";
+            const badgeHtml = isHost
+                ? `<span class="inline-block px-1.5 py-0.2 mr-1 rounded bg-[#fe2c55] text-[9px] font-bold text-white">CHỦ PHÒNG</span>`
+                : `<span class="inline-block px-1 py-0.2 mr-1 rounded bg-amber-500/30 border border-amber-400/40 text-[8.5px] font-bold text-amber-200">Lv.${lv}</span>`;
+            div.innerHTML = `${badgeHtml}<span class="font-semibold text-amber-200/95 mr-1">${escapeHtml(user)}</span><span class="text-white/95">${escapeHtml(text)}</span>`;
+            feed.appendChild(div);
+            while (feed.children.length > 5) feed.removeChild(feed.firstChild);
+        }
+
+        function showTikTokGiftToast(user, giftName, subText, accent = "amber") {
+            const container = document.getElementById('giftToastContainer');
+            const el = document.createElement('div');
+            let ring = "border-amber-400/50 from-amber-950/85 to-black/75";
+            let badgeText = "text-amber-300";
+            if (accent === "rose") {
+                ring = "border-rose-500/60 from-rose-950/90 to-black/75";
+                badgeText = "text-rose-300";
+            } else if (accent === "sky") {
+                ring = "border-sky-400/60 from-sky-950/90 to-black/75";
+                badgeText = "text-sky-300";
+            }
+
+            el.className = `gift-toast bg-gradient-to-r ${ring} backdrop-blur-md border rounded-full pl-1.5 pr-3.5 py-1 flex items-center gap-2 shadow-xl max-w-full`;
+            el.innerHTML = `
+                <div class="w-7 h-7 rounded-full bg-white/15 border border-white/25 flex items-center justify-center text-[11px] font-bold text-white flex-shrink-0">
+                    ${escapeHtml(user.slice(0, 1).toUpperCase())}
+                </div>
+                <div class="leading-tight min-w-0">
+                    <div class="text-[11px] font-bold text-white truncate">${escapeHtml(user)}</div>
+                    <div class="text-[10px] ${badgeText} font-semibold truncate">tặng ${escapeHtml(giftName)} • ${escapeHtml(subText)}</div>
+                </div>
+            `;
+            container.appendChild(el);
+            while (container.children.length > 2) container.removeChild(container.firstChild);
+            setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 3900);
+        }
+
+        function recordDonor(name, coins) {
+            if (coins <= 0) return;
+            state.totalCoins += coins;
+            state.donors[name] = (state.donors[name] || 0) + coins;
+            document.getElementById('totalCoinsDisplay').textContent = state.totalCoins.toLocaleString('vi-VN');
+
+            let topName = "Chưa có";
+            let topVal = 0;
+            for (const [k, v] of Object.entries(state.donors)) {
+                if (v > topVal) { topVal = v; topName = `${k} (${v} Xu)`; }
+            }
+            document.getElementById('mvpName').textContent = topName;
+        }
+
+        function spawnTikTokHeart() {
+            const colors = ['#fe2c55', '#fbbf24', '#fb7185', '#f97316'];
+            state.floatingHearts.push({
+                x: W - 26 + (Math.random() - 0.5) * 14,
+                y: H - 56,
+                vy: -(55 + Math.random() * 45),
+                sway: Math.random() * Math.PI * 2,
+                size: 7 + Math.random() * 5,
+                color: colors[Math.floor(Math.random() * colors.length)],
+                life: 1.5,
+                maxLife: 1.5
+            });
+        }
+
+        /**
+         * =====================================================================
+         * PHẦN 6: XỬ LÝ TƯƠNG TÁC QUÀ TẶNG + KÍCH HOẠT GIỌNG ĐỌC AI MC
+         * =====================================================================
+         */
+        function getPlayerName(overrideName) {
+            if (overrideName) return overrideName;
+            const val = document.getElementById('playerNameInput').value.trim();
+            return val || "Minh Quân 2077";
+        }
+
+        window.triggerViewerAction = function(action, customName = null) {
+            if (!state.running) return;
+            const user = getPlayerName(customName);
+            const pot = getPotPos();
+
+            switch (action) {
+                case 'like': {
+                    state.likes += Math.floor(6 + Math.random() * 14);
+                    state.fireBoostTimer = Math.min(state.fireBoostTimer + 2.5, 8);
+                    state.cookProgress = Math.min(100, state.cookProgress + 0.8);
+                    addDefender(user);
+                    spawnTikTokHeart();
+                    spawnEmbers(pot.x, pot.y + 34, 8);
+                    spawnFloatingLabel(pot.x + (Math.random() - 0.5) * 45, pot.y - 42, "+Tiếp Củi Hồng", "#fde68a", 11);
+                    fireDefensiveSparks(3);
+                    SoundFX.playSpark();
+                    if (!customName || Math.random() < 0.3) {
+                        addLiveChat(user, "vừa thả tim châm thêm củi hồng giữ bếp!");
+                    }
+                    break;
+                }
+
+                case 'firecracker': {
+                    recordDonor(user, 1);
+                    state.screenShake = Math.max(state.screenShake, 3.5);
+                    for (let i = 0; i < 9; i++) {
+                        setTimeout(() => {
+                            if (!state.running) return;
+                            const target = state.enemies[Math.floor(Math.random() * state.enemies.length)];
+                            const tx = target ? target.x : (W * 0.2 + Math.random() * W * 0.6);
+                            const ty = target ? target.y : (H * 0.34 + Math.random() * H * 0.22);
+                            const ang = Math.atan2(ty - (pot.y - 24), tx - pot.x);
+                            state.projectiles.push({
+                                x: pot.x + (Math.random() - 0.5) * 34,
+                                y: pot.y - 24,
+                                vx: Math.cos(ang) * 430,
+                                vy: Math.sin(ang) * 430,
+                                type: 'firecracker',
+                                dmg: 38,
+                                radius: 5
+                            });
+                            SoundFX.playFirecracker();
+                        }, i * 55);
+                    }
+                    showTikTokGiftToast(user, "Tràng Pháo Đỏ", "Nổ liên hoàn", "rose");
+                    addLiveChat(user, "vừa đốt Tràng Pháo Đỏ đuổi vận xui!");
+                    if (!customName) {
+                        AIVoiceMC.enqueue(`Cảm ơn ${user} vừa đốt tràng pháo đỏ cực giòn giã! Đẩy lùi hết đám deadline đi nào!`, "excited", false);
+                    }
+                    break;
+                }
+
+                case 'lion': {
+                    recordDonor(user, 10);
+                    state.screenShake = Math.max(state.screenShake, 8);
+                    SoundFX.playLionDrum();
+                    state.lions.push({
+                        x: Math.random() > 0.5 ? -35 : W + 35,
+                        y: H * 0.58,
+                        life: 5.0,
+                        angle: 0,
+                        owner: user,
+                        trail: []
+                    });
+                    showTikTokGiftToast(user, "Múa Lân Sư Rồng", "Quét sạch sân", "amber");
+                    addLiveChat(user, "triệu hồi Đoàn Múa Lân Sư Rồng vào sân!");
+                    AIVoiceMC.enqueue(`Quá đỉnh luôn! Cảm ơn ${user} đã gọi Đoàn Múa Lân Sư Rồng xông trận quét sạch đám phá bếp!`, "excited", true);
+                    break;
+                }
+
+                case 'carp': {
+                    recordDonor(user, 99);
+                    state.screenShake = Math.max(state.screenShake, 10);
+                    SoundFX.playChime();
+                    state.carps.push({
+                        x: -60,
+                        y: H * 0.44,
+                        vx: 235,
+                        vy: -42,
+                        owner: user,
+                        dropTimer: 0.14,
+                        wave: 0
+                    });
+                    state.potShieldTimer = Math.max(state.potShieldTimer, 9);
+                    showTikTokGiftToast(user, "Cá Chép Phản Lực", "Hồi máu & Khiên", "sky");
+                    addLiveChat(user, "gọi Cá Chép Phản Lực rải Bao Lì Xì cứu nồi!");
+                    AIVoiceMC.enqueue(`Xin vía cực mạnh! Đại gia ${user} vừa gọi Cá Chép Vượt Vũ Môn thả mưa bao lì xì hồi máu cho nồi bánh chưng!`, "celebrate", true);
+                    break;
+                }
+
+                case 'fireworks': {
+                    recordDonor(user, 500);
+                    state.screenShake = 14;
+                    state.midnightOverlay = 0.72;
+                    state.vipName = user;
+                    state.vipTimer = 4.2;
+                    state.potHp = Math.min(state.potMaxHp, state.potHp + 380);
+                    state.cookProgress = Math.min(100, state.cookProgress + 12);
+                    state.freezeTimer = 0;
+
+                    for (let i = 0; i < 9; i++) {
+                        setTimeout(() => {
+                            launchRealisticFirework(W * (0.16 + Math.random() * 0.68), H * (0.15 + Math.random() * 0.32));
+                        }, i * 260);
+                    }
+
+                    state.enemies.forEach(e => {
+                        spawnFireBurst(e.x, e.y, 16);
+                        state.kills++;
+                    });
+                    state.enemies = [];
+                    state.chatBubbles = [];
+
+                    showTikTokGiftToast(user, "Pháo Hoa Giao Thừa", "VIP 500 Xu", "amber");
+                    addLiveChat(user, "bắn ĐẠI PHÁO HOA GIAO THỪA vinh danh cả phòng!", true);
+                    AIVoiceMC.enqueue(`Chúc mừng năm mới! Vinh danh đại gia ${user} vừa khai hỏa Đại Pháo Hoa Giao Thừa, quét sạch toàn bộ quái phá Tết!`, "celebrate", true);
+                    break;
+                }
+
+                case 'auntie': {
+                    recordDonor(user, 15);
+                    SoundFX.playBossAlert();
+                    state.screenShake = Math.max(state.screenShake, 6);
+                    spawnBoss('auntie', user);
+                    showTikTokGiftToast(user, "Cô Hàng Xóm", "Hỏi chuyện lương & cưới", "rose");
+                    addLiveChat(user, "vừa mời Cô Hàng Xóm sang sân hỏi thăm lương thưởng!");
+                    AIVoiceMC.enqueue(`Toang rồi bà con ơi! ${user} vừa triệu hồi Cô Hàng Xóm sang hỏi lương mấy chục củ với bao giờ lấy chồng! Đốt pháo cản ngay!`, "sarcastic", true);
+                    break;
+                }
+
+                case 'boss_kpi': {
+                    recordDonor(user, 30);
+                    SoundFX.playBossAlert();
+                    state.screenShake = Math.max(state.screenShake, 9);
+                    state.freezeTimer = 4.2;
+                    spawnBoss('kpi', user);
+                    showTikTokGiftToast(user, "Sếp Giao KPI", "Đóng băng 4 giây", "sky");
+                    addLiveChat(user, "thả Sếp Tổng giao KPI đêm 30 đóng băng cả sân!");
+                    AIVoiceMC.enqueue(`Trời đất ơi! ${user} quá ác, đêm ba mươi còn gọi Sếp Tổng giao KPI đóng băng toàn bộ người giữ bếp rồi!`, "dramatic", true);
+                    break;
+                }
+
+                case 'mecha_nian': {
+                    recordDonor(user, 99);
+                    SoundFX.playBossAlert();
+                    state.screenShake = 12;
+                    spawnBoss('mecha_nian', user);
+                    showTikTokGiftToast(user, "Quái Niên Thép", "Siêu Boss Đổ Bộ", "rose");
+                    addLiveChat(user, "thả SIÊU BOSS QUÁI NIÊN THÉP vào phá nồi bánh chưng!");
+                    AIVoiceMC.enqueue(`Cảnh báo khẩn cấp! Quái Thú Niên Cơ Khí của ${user} đang lao thẳng vào nồi bánh chưng! Cần Múa Lân hoặc Pháo Hoa giải cứu gấp!`, "dramatic", true);
+                    break;
+                }
+            }
+            updateHUD();
+        };
+
+        /**
+         * =====================================================================
+         * PHẦN 7: SINH MỐI NGUY & BOSS (VẼ ĐỒ HỌA CHÂN THỰC KHÔNG DÙNG EMOJI)
+         * =====================================================================
+         */
+        function spawnSmallEnemy() {
+            const types = [
+                { kind: 'traffic', name: 'Kẹt Xe 29 Tết', hp: 38, speed: 44, dmg: 18, radius: 17 },
+                { kind: 'deadline', name: 'Hồ Sơ Deadline', hp: 28, speed: 58, dmg: 14, radius: 16 },
+                { kind: 'bill', name: 'Hóa Đơn Cuối Năm', hp: 44, speed: 38, dmg: 22, radius: 17 }
+            ];
+            const t = types[Math.floor(Math.random() * types.length)];
+            state.enemies.push({
+                ...t,
+                x: 34 + Math.random() * (W - 68),
+                y: H * 0.34,
+                maxHp: t.hp,
+                shootTimer: 99,
+                hitFlash: 0,
+                wobble: Math.random() * Math.PI * 2
+            });
+        }
+
+        function spawnBoss(type, summonerName) {
+            const x = W * (0.28 + Math.random() * 0.44);
+            if (type === 'auntie') {
+                state.enemies.push({
+                    kind: 'auntie',
+                    name: `Cô Hàng Xóm (${summonerName})`,
+                    x, y: H * 0.35,
+                    hp: 260, maxHp: 260,
+                    speed: 22, dmg: 45, radius: 27,
+                    shootTimer: 1.5, hitFlash: 0, wobble: 0
+                });
+            } else if (type === 'kpi') {
+                state.enemies.push({
+                    kind: 'kpi',
+                    name: `Sếp ${summonerName}`,
+                    x, y: H * 0.34,
+                    hp: 340, maxHp: 340,
+                    speed: 24, dmg: 65, radius: 28,
+                    shootTimer: 2.2, hitFlash: 0, wobble: 0
+                });
+            } else if (type === 'mecha_nian') {
+                state.enemies.push({
+                    kind: 'mecha_nian',
+                    name: `Quái Niên (${summonerName})`,
+                    x: W * 0.5, y: H * 0.35,
+                    hp: 640, maxHp: 640,
+                    speed: 18, dmg: 120, radius: 36,
+                    shootTimer: 1.9, hitFlash: 0, wobble: 0
+                });
+            }
+        }
+
+        function fireDefensiveSparks(count) {
+            const pot = getPotPos();
+            for (let i = 0; i < count; i++) {
+                const target = findNearestEnemy(pot.x, pot.y);
+                let ang = -Math.PI / 2 + (Math.random() - 0.5) * 1.0;
+                if (target) ang = Math.atan2(target.y - (pot.y - 25), target.x - pot.x) + (Math.random() - 0.5) * 0.14;
+                state.projectiles.push({
+                    x: pot.x + (Math.random() - 0.5) * 30,
+                    y: pot.y - 25,
+                    vx: Math.cos(ang) * 410,
+                    vy: Math.sin(ang) * 410,
+                    type: 'spark',
+                    dmg: 15,
+                    radius: 3.5
+                });
+            }
+        }
+
+        function findNearestEnemy(x, y) {
+            let best = null, bestD = Infinity;
+            for (const e of state.enemies) {
+                const d = Math.hypot(e.x - x, e.y - y);
+                if (d < bestD) { bestD = d; best = e; }
+            }
+            return best;
+        }
+
+        /**
+         * =====================================================================
+         * PHẦN 8: HIỆU ỨNG HẠT CHÂN THỰC (LỬA, THAN HỒNG, KHÓI, XÁC PHÁO, PHÁO HOA)
+         * =====================================================================
+         */
+        function spawnEmbers(x, y, count = 6) {
+            for (let i = 0; i < count; i++) {
+                state.embers.push({
+                    x: x + (Math.random() - 0.5) * 44,
+                    y: y + (Math.random() - 0.5) * 12,
+                    vx: (Math.random() - 0.5) * 26,
+                    vy: -(40 + Math.random() * 75),
+                    life: 0.7 + Math.random() * 0.9,
+                    maxLife: 1.6,
+                    size: 1.2 + Math.random() * 2.2
+                });
+            }
+        }
+
+        function spawnFireBurst(x, y, count = 14) {
+            for (let i = 0; i < count; i++) {
+                const ang = Math.random() * Math.PI * 2;
+                const spd = 35 + Math.random() * 125;
+                state.particles.push({
+                    x, y,
+                    vx: Math.cos(ang) * spd,
+                    vy: Math.sin(ang) * spd,
+                    gravity: 70,
+                    life: 0.35 + Math.random() * 0.45,
+                    maxLife: 0.8,
+                    size: 1.8 + Math.random() * 3,
+                    color: Math.random() > 0.4 ? '#fbbf24' : '#f97316'
+                });
+            }
+        }
+
+        function spawnRedPaperScraps(x, y, count = 8) {
+            for (let i = 0; i < count; i++) {
+                const ang = Math.random() * Math.PI * 2;
+                const spd = 20 + Math.random() * 65;
+                state.paperScraps.push({
+                    x, y,
+                    vx: Math.cos(ang) * spd,
+                    vy: Math.sin(ang) * spd - 20,
+                    rot: Math.random() * Math.PI,
+                    vrot: (Math.random() - 0.5) * 8,
+                    life: 2.2 + Math.random() * 1.5,
+                    maxLife: 3.7
+                });
+            }
+        }
+
+        function spawnFloatingLabel(x, y, text, color = "#fef3c7", size = 11) {
+            state.floatingLabels.push({ x, y, text, color, size, vy: -32, life: 1.15, maxLife: 1.15 });
+        }
+
+        function launchRealisticFirework(targetX, targetY) {
+            state.fireworkRockets.push({
+                x: W * (0.25 + Math.random() * 0.5),
+                y: H * 0.55,
+                tx: targetX,
+                ty: targetY,
+                progress: 0
+            });
+        }
+
+        function explodeRealisticFirework(x, y) {
+            state.skyFlash = 0.28;
+            SoundFX.playFirework();
+            const palettes = [
+                ['#fef08a', '#f59e0b', '#fb923c'], // Vàng rủ truyền thống
+                ['#fda4af', '#f43f5e', '#fde047'], // Đỏ hoa cúc
+                ['#bae6fd', '#38bdf8', '#ffffff']  // Bạc xanh
+            ];
+            const pal = palettes[Math.floor(Math.random() * palettes.length)];
+            for (let i = 0; i < 54; i++) {
+                const ang = (i / 54) * Math.PI * 2 + (Math.random() - 0.5) * 0.1;
+                const spd = 45 + Math.random() * 135;
+                state.particles.push({
+                    x, y,
+                    vx: Math.cos(ang) * spd,
+                    vy: Math.sin(ang) * spd,
+                    gravity: 95,
+                    life: 0.9 + Math.random() * 0.7,
+                    maxLife: 1.6,
+                    size: 1.6 + Math.random() * 2.2,
+                    color: pal[i % pal.length],
+                    isSpark: true
+                });
+            }
+        }
+
+        /**
+         * =====================================================================
+         * PHẦN 9: VÒNG LẶP LOGIC (UPDATE)
+         * =====================================================================
+         */
+        function update(dt) {
+            const pot = getPotPos();
+
+            // Hoa đào/mai rơi nhẹ
+            for (const p of state.petals) {
+                p.y += p.speedY * dt;
+                p.sway += dt * 1.8;
+                p.x += Math.sin(p.sway) * 14 * dt;
+                if (p.y > H + 8) { p.y = -8; p.x = Math.random() * W; }
+            }
+
+            // Khói hơi nước bốc lên chân thực từ nồi bánh chưng
+            if (Math.random() < (state.fireBoostTimer > 0 ? 0.55 : 0.3)) {
+                state.steamClouds.push({
+                    x: pot.x + (Math.random() - 0.5) * 32,
+                    y: pot.y - 24,
+                    vx: (Math.random() - 0.5) * 12,
+                    vy: -(24 + Math.random() * 24),
+                    r: 10 + Math.random() * 10,
+                    life: 1.6 + Math.random() * 0.8,
+                    maxLife: 2.4
+                });
+            }
+            for (let i = state.steamClouds.length - 1; i >= 0; i--) {
+                const s = state.steamClouds[i];
+                s.x += s.vx * dt;
+                s.y += s.vy * dt;
+                s.r += 14 * dt;
+                s.life -= dt;
+                if (s.life <= 0) state.steamClouds.splice(i, 1);
+            }
+
+            // Than hồng bay lên từ bếp củi
+            if (Math.random() < (state.fireBoostTimer > 0 ? 0.65 : 0.28)) {
+                spawnEmbers(pot.x, pot.y + 34, 1);
+            }
+            for (let i = state.embers.length - 1; i >= 0; i--) {
+                const e = state.embers[i];
+                e.x += e.vx * dt + Math.sin(e.life * 8) * 8 * dt;
+                e.y += e.vy * dt;
+                e.life -= dt;
+                if (e.life <= 0) state.embers.splice(i, 1);
+            }
+
+            // Tim TikTok trôi dọc cạnh phải
+            for (let i = state.floatingHearts.length - 1; i >= 0; i--) {
+                const h = state.floatingHearts[i];
+                h.sway += dt * 4;
+                h.y += h.vy * dt;
+                h.x += Math.sin(h.sway) * 14 * dt;
+                h.life -= dt;
+                if (h.life <= 0) state.floatingHearts.splice(i, 1);
+            }
+
+            // Tên lửa pháo hoa bay lên nổ
+            for (let i = state.fireworkRockets.length - 1; i >= 0; i--) {
+                const r = state.fireworkRockets[i];
+                r.progress += dt * 2.1;
+                const cx = r.x + (r.tx - r.x) * r.progress;
+                const cy = r.y + (r.ty - r.y) * r.progress;
+                state.particles.push({
+                    x: cx, y: cy, vx: (Math.random() - 0.5) * 10, vy: 20,
+                    gravity: 20, life: 0.25, maxLife: 0.25, size: 1.8, color: '#fde68a'
+                });
+                if (r.progress >= 1) {
+                    explodeRealisticFirework(r.tx, r.ty);
+                    state.fireworkRockets.splice(i, 1);
+                }
+            }
+
+            if (state.skyFlash > 0) state.skyFlash = Math.max(0, state.skyFlash - dt * 1.1);
+
+            if (!state.running) {
+                updateFXParticles(dt);
+                return;
+            }
+
+            if (state.screenShake > 0) state.screenShake = Math.max(0, state.screenShake - dt * 28);
+            if (state.midnightOverlay > 0) state.midnightOverlay = Math.max(0, state.midnightOverlay - dt * 0.22);
+            if (state.vipTimer > 0) state.vipTimer = Math.max(0, state.vipTimer - dt);
+            if (state.potShieldTimer > 0) state.potShieldTimer = Math.max(0, state.potShieldTimer - dt);
+            if (state.fireBoostTimer > 0) state.fireBoostTimer = Math.max(0, state.fireBoostTimer - dt);
+            if (state.freezeTimer > 0) state.freezeTimer = Math.max(0, state.freezeTimer - dt);
+
+            state.timeLeft = Math.max(0, state.timeLeft - dt);
+            const cookRate = (100 / GAME_DURATION) * (state.fireBoostTimer > 0 ? 1.4 : 1.0);
+            state.cookProgress = Math.min(100, state.cookProgress + cookRate * dt);
+
+            if (state.timeLeft <= 30 && !state.bossSpawnedAt30) {
+                state.bossSpawnedAt30 = true;
+                triggerViewerAction('mecha_nian', 'Đêm 30');
+            }
+
+            if (state.cookProgress >= 100 || state.timeLeft <= 0) {
+                endGame(true);
+                return;
+            }
+
+            // Sinh mối nguy đều đặn
+            state.enemySpawnTimer -= dt;
+            if (state.enemySpawnTimer <= 0) {
+                spawnSmallEnemy();
+                const rush = 1 - (state.timeLeft / GAME_DURATION) * 0.42;
+                state.enemySpawnTimer = Math.max(0.85, 1.9 - rush);
+            }
+
+            // Giả lập phòng Live tự động
+            if (state.autoLive) {
+                state.autoEventTimer -= dt;
+                if (state.autoEventTimer <= 0) {
+                    runAutoLiveEvent();
+                    state.autoEventTimer = 1.6 + Math.random() * 2.2;
+                }
+            }
+
+            // Người dân bảo vệ quanh bếp
+            for (const d of state.defenders) {
+                if (d.boostTimer > 0) d.boostTimer -= dt;
+                d.phase += dt * (state.freezeTimer > 0 ? 0.1 : 2.2);
+                if (state.freezeTimer <= 0) {
+                    d.cooldown -= dt;
+                    if (d.cooldown <= 0 && state.enemies.length > 0) {
+                        const dx = pot.x + Math.cos(d.angle) * (pot.r + 42);
+                        const dy = pot.y + Math.sin(d.angle) * (pot.r + 22);
+                        const target = findNearestEnemy(dx, dy);
+                        if (target) {
+                            const ang = Math.atan2(target.y - dy, target.x - dx);
+                            state.projectiles.push({
+                                x: dx, y: dy - 6,
+                                vx: Math.cos(ang) * 390,
+                                vy: Math.sin(ang) * 390,
+                                type: 'spark',
+                                dmg: d.boostTimer > 0 ? 15 : 11,
+                                radius: 3.2
+                            });
+                            d.cooldown = d.boostTimer > 0 ? 0.38 : 0.68;
+                        }
+                    }
+                }
+            }
+
+            // Đạn tia lửa & pháo đỏ
+            for (let i = state.projectiles.length - 1; i >= 0; i--) {
+                const p = state.projectiles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                if (p.x < -30 || p.x > W + 30 || p.y < -30 || p.y > H + 30) {
+                    state.projectiles.splice(i, 1);
+                    continue;
+                }
+                let hit = false;
+                for (let j = state.enemies.length - 1; j >= 0; j--) {
+                    const e = state.enemies[j];
+                    if (Math.hypot(p.x - e.x, p.y - e.y) < e.radius + p.radius + 3) {
+                        damageEnemy(e, p.dmg);
+                        if (p.type === 'firecracker') {
+                            spawnFireBurst(p.x, p.y, 12);
+                            spawnRedPaperScraps(p.x, p.y, 7);
+                            e.y -= 14;
+                            for (let k = state.enemies.length - 1; k >= 0; k--) {
+                                const other = state.enemies[k];
+                                if (other && other !== e && Math.hypot(p.x - other.x, p.y - other.y) < 52) {
+                                    damageEnemy(other, 16);
+                                }
+                            }
+                        } else {
+                            spawnFireBurst(p.x, p.y, 4);
+                        }
+                        hit = true;
+                        break;
+                    }
+                }
+                if (hit) state.projectiles.splice(i, 1);
+            }
+
+            // Kẻ địch & Boss tiến vào sân
+            for (let i = state.enemies.length - 1; i >= 0; i--) {
+                const e = state.enemies[i];
+                if (e.hitFlash > 0) e.hitFlash -= dt;
+                e.wobble += dt * 5;
+
+                const ang = Math.atan2(pot.y - e.y, pot.x - e.x);
+                e.x += Math.cos(ang) * e.speed * dt;
+                e.y += Math.sin(ang) * e.speed * dt;
+
+                if (e.kind === 'auntie' || e.kind === 'kpi') {
+                    e.shootTimer -= dt;
+                    if (e.shootTimer <= 0) {
+                        const msg = e.kind === 'auntie'
+                            ? AUNTIE_MESSAGES[Math.floor(Math.random() * AUNTIE_MESSAGES.length)]
+                            : "Gửi báo cáo KPI trước 0h nhé!";
+                        const lang = Math.atan2(pot.y - e.y, pot.x - e.x);
+                        state.chatBubbles.push({
+                            x: e.x, y: e.y + 18,
+                            vx: Math.cos(lang) * 105,
+                            vy: Math.sin(lang) * 105,
+                            text: msg,
+                            dmg: e.kind === 'auntie' ? 26 : 34,
+                            theme: e.kind
+                        });
+                        e.shootTimer = 2.7;
+                    }
+                }
+
+                if (Math.hypot(e.x - pot.x, e.y - pot.y) < pot.r + e.radius - 6) {
+                    damagePot(e.dmg);
+                    spawnFireBurst(e.x, e.y, 14);
+                    state.enemies.splice(i, 1);
+                }
+            }
+
+            // Bong bóng tin nhắn tấn công của Cô Hàng Xóm & Sếp
+            for (let i = state.chatBubbles.length - 1; i >= 0; i--) {
+                const b = state.chatBubbles[i];
+                b.x += b.vx * dt;
+                b.y += b.vy * dt;
+                if (Math.hypot(b.x - pot.x, b.y - pot.y) < pot.r + 12) {
+                    damagePot(b.dmg);
+                    spawnFloatingLabel(pot.x, pot.y - 44, "Sát thương tinh thần!", "#fda4af", 11);
+                    state.chatBubbles.splice(i, 1);
+                    continue;
+                }
+                if (b.y > H + 30) state.chatBubbles.splice(i, 1);
+            }
+
+            // Múa Lân Sư Rồng xông sân
+            for (let i = state.lions.length - 1; i >= 0; i--) {
+                const l = state.lions[i];
+                l.life -= dt;
+                l.angle += dt * 8;
+                const target = findNearestEnemy(l.x, l.y);
+                let vx = 0, vy = 0;
+                if (target) {
+                    const ang = Math.atan2(target.y - l.y, target.x - l.x);
+                    vx = Math.cos(ang) * 265;
+                    vy = Math.sin(ang) * 265;
+                } else {
+                    vx = Math.cos(l.angle * 0.45) * 185;
+                    vy = Math.sin(l.angle * 0.6) * 70;
+                }
+                l.x += vx * dt;
+                l.y = Math.max(H * 0.34, Math.min(H * 0.72, l.y + vy * dt));
+                l.trail.unshift({ x: l.x, y: l.y });
+                if (l.trail.length > 10) l.trail.pop();
+
+                for (let j = state.enemies.length - 1; j >= 0; j--) {
+                    const e = state.enemies[j];
+                    if (Math.hypot(l.x - e.x, l.y - e.y) < e.radius + 36) {
+                        damageEnemy(e, 1100 * dt);
+                        if (Math.random() < 0.35) spawnFireBurst(e.x, e.y, 4);
+                    }
+                }
+                if (l.life <= 0) state.lions.splice(i, 1);
+            }
+
+            // Cá Chép Phản Lực bay ngang thả Bao Lì Xì
+            for (let i = state.carps.length - 1; i >= 0; i--) {
+                const c = state.carps[i];
+                c.wave += dt * 10;
+                c.x += c.vx * dt;
+                c.y += c.vy * dt + Math.sin(c.wave) * 18 * dt;
+                c.dropTimer -= dt;
+
+                state.particles.push({
+                    x: c.x - 28, y: c.y + 4,
+                    vx: -40 + (Math.random() - 0.5) * 20,
+                    vy: (Math.random() - 0.5) * 20,
+                    gravity: 0, life: 0.35, maxLife: 0.35, size: 2.5,
+                    color: Math.random() > 0.5 ? '#38bdf8' : '#fde047'
+                });
+
+                if (c.dropTimer <= 0 && c.x > 30 && c.x < W - 30) {
+                    state.envelopes.push({
+                        x: c.x, y: c.y + 8, vy: 135, sway: Math.random() * Math.PI
+                    });
+                    c.dropTimer = 0.25;
+                }
+                if (c.x > W + 90) state.carps.splice(i, 1);
+            }
+
+            // Bao Lì Xì rơi xuống hồi máu & tiêu diệt mối nguy
+            for (let i = state.envelopes.length - 1; i >= 0; i--) {
+                const env = state.envelopes[i];
+                env.sway += dt * 4.5;
+                env.y += env.vy * dt;
+                env.x += Math.sin(env.sway) * 22 * dt;
+
+                for (let j = state.enemies.length - 1; j >= 0; j--) {
+                    const e = state.enemies[j];
+                    if (Math.hypot(env.x - e.x, env.y - e.y) < e.radius + 16) {
+                        damageEnemy(e, 80);
+                        spawnFireBurst(env.x, env.y, 8);
+                    }
+                }
+                if (env.y >= pot.y - 12) {
+                    const heal = 65;
+                    state.potHp = Math.min(state.potMaxHp, state.potHp + heal);
+                    spawnFloatingLabel(pot.x + (Math.random() - 0.5) * 44, pot.y - 45, `+${heal} HP Lì Xì`, "#86efac", 12);
+                    state.envelopes.splice(i, 1);
+                }
+            }
+
+            updateFXParticles(dt);
+            updateHUD();
+        }
+
+        function updateFXParticles(dt) {
+            for (let i = state.particles.length - 1; i >= 0; i--) {
+                const p = state.particles[i];
+                p.vy += (p.gravity || 0) * dt;
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.vx *= 0.97;
+                p.life -= dt;
+                if (p.life <= 0) state.particles.splice(i, 1);
+            }
+            for (let i = state.paperScraps.length - 1; i >= 0; i--) {
+                const s = state.paperScraps[i];
+                s.x += s.vx * dt;
+                s.y += s.vy * dt;
+                s.vx *= 0.92;
+                s.vy = s.vy * 0.92 + 12 * dt;
+                s.rot += s.vrot * dt;
+                s.life -= dt;
+                if (s.life <= 0) state.paperScraps.splice(i, 1);
+            }
+            for (let i = state.floatingLabels.length - 1; i >= 0; i--) {
+                const f = state.floatingLabels[i];
+                f.y += f.vy * dt;
+                f.life -= dt;
+                if (f.life <= 0) state.floatingLabels.splice(i, 1);
+            }
+        }
+
+        function damageEnemy(enemy, dmg) {
+            enemy.hp -= dmg;
+            enemy.hitFlash = 0.09;
+            if (enemy.hp <= 0) {
+                state.kills++;
+                spawnFireBurst(enemy.x, enemy.y, enemy.kind.length > 8 ? 22 : 10);
+                const idx = state.enemies.indexOf(enemy);
+                if (idx !== -1) state.enemies.splice(idx, 1);
+                if (enemy.kind === 'auntie' || enemy.kind === 'kpi' || enemy.kind === 'mecha_nian') {
+                    spawnFloatingLabel(enemy.x, enemy.y, "ĐÃ ĐẨY LÙI BOSS!", "#fde047", 13);
+                    SoundFX.playChime();
+                }
+            }
+        }
+
+        function damagePot(dmg) {
+            const actual = state.potShieldTimer > 0 ? Math.floor(dmg * 0.2) : dmg;
+            state.potHp = Math.max(0, state.potHp - actual);
+            state.screenShake = Math.max(state.screenShake, 6);
+            const pot = getPotPos();
+            spawnFloatingLabel(pot.x + (Math.random() - 0.5) * 35, pot.y - 34, `-${actual}`, "#fca5a5", 12);
+            if (state.potHp <= 0) endGame(false);
+        }
+
+        function runAutoLiveEvent() {
+            const user = MOCK_USERS[Math.floor(Math.random() * MOCK_USERS.length)];
+            state.viewers = Math.max(1900, state.viewers + Math.floor((Math.random() - 0.46) * 40));
+            const r = Math.random();
+            if (r < 0.36) triggerViewerAction('like', user);
+            else if (r < 0.55) triggerViewerAction('firecracker', user);
+            else if (r < 0.72) {
+                addLiveChat(user, LIVE_COMMENTS[Math.floor(Math.random() * LIVE_COMMENTS.length)]);
+                spawnTikTokHeart();
+            } else if (r < 0.81) triggerViewerAction('lion', user);
+            else if (r < 0.89) triggerViewerAction('auntie', user);
+            else if (r < 0.94) triggerViewerAction('boss_kpi', user);
+            else if (r < 0.985) triggerViewerAction('carp', user);
+            else triggerViewerAction('fireworks', user);
+        }
+
+        function endGame(victory) {
+            state.running = false;
+            const modal = document.getElementById('endModal');
+            const fortune = FORTUNES[Math.floor(Math.random() * FORTUNES.length)];
+            document.getElementById('fortuneTitle').textContent = fortune.title;
+            document.getElementById('fortuneText').textContent = fortune.text;
+            document.getElementById('statKillsEnd').textContent = state.kills;
+            document.getElementById('statCoinsEnd').textContent = `${state.totalCoins.toLocaleString('vi-VN')} Xu`;
+
+            const titleEl = document.getElementById('endTitle');
+            const subEl = document.getElementById('endSubtitle');
+
+            if (victory) {
+                titleEl.textContent = "Bánh Chưng Đã Chín Tới!";
+                titleEl.className = "text-xl font-extrabold text-amber-200 tracking-tight mb-1.5";
+                subEl.textContent = "Cả phòng Live đã giữ lửa thành công qua đêm Giao Thừa ấm áp và trọn vẹn!";
+                for (let i = 0; i < 6; i++) {
+                    setTimeout(() => launchRealisticFirework(W * (0.18 + Math.random() * 0.64), H * (0.16 + Math.random() * 0.25)), i * 280);
+                }
+                AIVoiceMC.enqueue("Chúc mừng cả phòng Live! Nồi bánh chưng đã chín thơm lừng đúng khoảnh khắc Giao Thừa! Chúc bà con một năm mới an khang thịnh vượng!", "celebrate", true);
+            } else {
+                titleEl.textContent = "Bếp Lửa Đã Tắt!";
+                titleEl.className = "text-xl font-extrabold text-rose-400 tracking-tight mb-1.5";
+                subEl.textContent = "Cô Hàng Xóm và đám Deadline áp đảo quá mạnh. Bắc lại nồi mới phục thù ngay thôi!";
+                AIVoiceMC.enqueue("Tiếc quá bà con ơi, nồi bánh chưng bị tắt lửa mất rồi! Mọi người chuẩn bị tinh thần nấu mẻ mới phục thù ngay nhé!", "dramatic", true);
+            }
+            modal.classList.remove('hidden');
+        }
+
+        function updateHUD() {
+            const hpPct = Math.max(0, (state.potHp / state.potMaxHp) * 100);
+            const hpBar = document.getElementById('potHpBar');
+            hpBar.style.width = `${hpPct}%`;
+            if (hpPct < 30) hpBar.className = "h-full bg-gradient-to-r from-red-600 to-rose-400 transition-all duration-300 rounded-full";
+            else if (hpPct < 60) hpBar.className = "h-full bg-gradient-to-r from-amber-500 to-yellow-300 transition-all duration-300 rounded-full";
+            else hpBar.className = "h-full bg-gradient-to-r from-emerald-500 to-amber-300 transition-all duration-300 rounded-full";
+
+            document.getElementById('potHpText').textContent = `${Math.ceil(state.potHp)} HP`;
+            document.getElementById('cookProgressBar').style.width = `${state.cookProgress.toFixed(1)}%`;
+            document.getElementById('cookPercentText').textContent = `${Math.floor(state.cookProgress)}%`;
+
+            const m = Math.floor(state.timeLeft / 60);
+            const s = Math.floor(state.timeLeft % 60);
+            document.getElementById('timerDisplay').textContent = `0${m}:${s < 10 ? '0' : ''}${s}`;
+
+            document.getElementById('likeCounter').textContent = (state.likes / 1000).toFixed(1) + "K";
+            document.getElementById('viewerCounter').textContent = (state.viewers / 1000).toFixed(1) + "K";
+            document.getElementById('potShieldBadge').classList.toggle('hidden', state.potShieldTimer <= 0);
+            document.getElementById('freezeAlert').classList.toggle('hidden', state.freezeTimer <= 0);
+        }
+
+        /**
+         * =====================================================================
+         * PHẦN 10: RENDER ĐỒ HỌA CHÂN THỰC (ÁNH SÁNG ĐỘNG, LỬA THẬT, VẼ CHI TIẾT)
+         * =====================================================================
+         */
+        function draw() {
+            const now = performance.now() * 0.001;
+            const pot = getPotPos();
+
+            ctx.save();
+            if (state.screenShake > 0) {
+                ctx.translate((Math.random() - 0.5) * state.screenShake, (Math.random() - 0.5) * state.screenShake);
+            }
+
+            // 1. Nền sân gạch tàu & phố đêm đã render sẵn
+            if (bgCache.width > 0 && bgCache.height > 0) {
+                ctx.drawImage(bgCache, 0, 0, W, H);
+            }
+
+            // 2. Dây Đèn Lồng Hội An đung đưa nhẹ phía trên sân
+            drawHangingLanterns(now);
+
+            // 3. Ánh lửa cam ấm hắt động lên toàn mặt sân gạch quanh bếp
+            const fireFlicker = 0.88 + Math.sin(now * 13) * 0.08 + Math.sin(now * 27) * 0.04;
+            const glowRadius = (state.fireBoostTimer > 0 ? 195 : 155) * fireFlicker;
+            const floorGlow = ctx.createRadialGradient(pot.x, pot.y + 24, 12, pot.x, pot.y + 24, glowRadius);
+            floorGlow.addColorStop(0, `rgba(255, 130, 35, ${0.42 * fireFlicker})`);
+            floorGlow.addColorStop(0.45, `rgba(220, 75, 20, ${0.18 * fireFlicker})`);
+            floorGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = floorGlow;
+            ctx.beginPath();
+            ctx.ellipse(pot.x, pot.y + 24, glowRadius, glowRadius * 0.58, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 4. Xác pháo giấy đỏ vương trên sân gạch
+            for (const s of state.paperScraps) {
+                ctx.save();
+                ctx.globalAlpha = Math.min(0.85, s.life / 1.5);
+                ctx.translate(s.x, s.y);
+                ctx.rotate(s.rot);
+                ctx.fillStyle = '#dc2626';
+                ctx.fillRect(-3.5, -2, 7, 4);
+                ctx.restore();
+            }
+
+            // 5. Nồi Bánh Chưng Nấu Bếp Củi Chân Thực + Vòng AR 2077 Tinh Tế
+            drawRealisticPotAndHearth(pot, now, fireFlicker);
+
+            // 6. Người dân mặc Áo Dài quây quần giữ bếp
+            drawDefenders(pot, now);
+
+            // 7. Kẻ địch & Boss vẽ chi tiết (sắp xếp theo trục Y tạo chiều sâu xa-gần)
+            const sortedEnemies = [...state.enemies].sort((a, b) => a.y - b.y);
+            for (const e of sortedEnemies) drawRealisticEnemy(e, now);
+
+            // 8. Đạn tia lửa & Tràng pháo đỏ
+            for (const p of state.projectiles) {
+                ctx.save();
+                if (p.type === 'firecracker') {
+                    const ang = Math.atan2(p.vy, p.vx);
+                    ctx.translate(p.x, p.y);
+                    ctx.rotate(ang);
+                    ctx.fillStyle = '#dc2626';
+                    ctx.fillRect(-7, -2.5, 14, 5);
+                    ctx.fillStyle = '#fef08a';
+                    ctx.beginPath();
+                    ctx.arc(-8, 0, 2.5, 0, Math.PI * 2);
+                    ctx.fill();
+                } else {
+                    ctx.fillStyle = '#fde68a';
+                    ctx.shadowColor = '#f59e0b';
+                    ctx.shadowBlur = 8;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
+
+            // 9. Tin nhắn tấn công kiểu thông báo điện thoại của Cô Hàng Xóm / Sếp
+            for (const b of state.chatBubbles) drawSpeechAttackBubble(b);
+
+            // 10. Đoàn Múa Lân Sư Rồng truyền thống có dải lụa mềm
+            for (const l of state.lions) drawRealisticLion(l, now);
+
+            // 11. Cá Chép Vượt Vũ Môn & Mưa Bao Lì Xì đỏ thắm
+            for (const c of state.carps) drawRealisticCarp(c, now);
+            for (const env of state.envelopes) drawRealisticEnvelope(env);
+
+            // 12. Khói hơi nước mềm mại bốc lên từ nồi bánh chưng
+            for (const s of state.steamClouds) {
+                const alpha = (s.life / s.maxLife) * 0.16;
+                const sg = ctx.createRadialGradient(s.x, s.y, 1, s.x, s.y, s.r);
+                sg.addColorStop(0, `rgba(255, 240, 225, ${alpha})`);
+                sg.addColorStop(1, 'rgba(255, 240, 225, 0)');
+                ctx.fillStyle = sg;
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // 13. Than hồng & Hạt pháo hoa (dùng chế độ cộng sáng 'lighter' cực chân thực)
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            for (const em of state.embers) {
+                ctx.globalAlpha = Math.max(0, em.life / em.maxLife);
+                ctx.fillStyle = '#fb923c';
+                ctx.beginPath();
+                ctx.arc(em.x, em.y, em.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            for (const p of state.particles) {
+                ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+
+            // 14. Cánh hoa đào/mai bay nhẹ trước ống kính
+            for (const p of state.petals) {
+                ctx.save();
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.ellipse(p.x, p.y, p.size, p.size * 0.55, p.sway, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            // 15. Hiệu ứng sương giá viền màn hình khi Sếp đóng băng KPI
+            if (state.freezeTimer > 0) {
+                const fg = ctx.createRadialGradient(W / 2, H / 2, W * 0.25, W / 2, H / 2, H * 0.65);
+                fg.addColorStop(0, 'rgba(186, 230, 253, 0)');
+                fg.addColorStop(1, 'rgba(56, 189, 248, 0.32)');
+                ctx.fillStyle = fg;
+                ctx.fillRect(0, 0, W, H);
+            }
+
+            // 16. Vinh danh Khoảnh Khắc 00:00 Giao Thừa (tinh tế kiểu điện ảnh)
+            if (state.midnightOverlay > 0 || state.vipTimer > 0) {
+                ctx.save();
+                ctx.fillStyle = `rgba(4, 6, 12, ${Math.min(0.55, state.midnightOverlay)})`;
+                ctx.fillRect(0, 0, W, H);
+                if (state.vipTimer > 0) {
+                    ctx.textAlign = 'center';
+                    ctx.shadowColor = 'rgba(245, 194, 107, 0.8)';
+                    ctx.shadowBlur = 18;
+                    ctx.fillStyle = '#fef3c7';
+                    ctx.font = "800 28px 'Be Vietnam Pro', sans-serif";
+                    ctx.fillText("00:00 GIAO THỪA", W / 2, H * 0.42);
+                    ctx.shadowBlur = 0;
+                    ctx.fillStyle = '#fde047';
+                    ctx.font = "600 13px 'Be Vietnam Pro', sans-serif";
+                    ctx.fillText(`Chúc Mừng Năm Mới • VIP ${state.vipName}`, W / 2, H * 0.465);
+                }
+                ctx.restore();
+            }
+
+            // 17. Tim TikTok bay lên bên phải & nhãn thông số nổi
+            for (const h of state.floatingHearts) {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, h.life / h.maxLife);
+                ctx.fillStyle = h.color;
+                drawHeartShape(ctx, h.x, h.y, h.size);
+                ctx.restore();
+            }
+
+            for (const f of state.floatingLabels) {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, f.life / f.maxLife);
+                ctx.font = `700 ${f.size}px 'Be Vietnam Pro', sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+                ctx.lineWidth = 3;
+                ctx.strokeText(f.text, f.x, f.y);
+                ctx.fillStyle = f.color;
+                ctx.fillText(f.text, f.x, f.y);
+                ctx.restore();
+            }
+
+            ctx.restore();
+        }
+
+        function drawHangingLanterns(t) {
+            const yBase = H * 0.23;
+            ctx.save();
+            // Dây treo cong mềm mại
+            ctx.strokeStyle = 'rgba(20, 12, 10, 0.75)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(0, yBase - 12);
+            ctx.quadraticCurveTo(W * 0.5, yBase + 22, W, yBase - 12);
+            ctx.stroke();
+
+            const pts = [0.16, 0.38, 0.62, 0.84];
+            pts.forEach((p, idx) => {
+                const lx = W * p;
+                const ly = yBase - 12 + Math.sin(p * Math.PI) * 18;
+                const sway = Math.sin(t * 1.6 + idx * 1.2) * 0.08;
+                const isGold = idx % 2 === 1;
+
+                ctx.save();
+                ctx.translate(lx, ly);
+                ctx.rotate(sway);
+
+                // Quầng sáng ấm tỏa quanh đèn lồng
+                const glow = ctx.createRadialGradient(0, 14, 2, 0, 14, 34);
+                glow.addColorStop(0, isGold ? 'rgba(253, 224, 71, 0.38)' : 'rgba(239, 68, 68, 0.36)');
+                glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                ctx.fillStyle = glow;
+                ctx.beginPath();
+                ctx.arc(0, 14, 34, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Thân đèn lồng lụa
+                const lg = ctx.createRadialGradient(-2, 11, 1, 0, 14, 12);
+                lg.addColorStop(0, '#fef9c3');
+                lg.addColorStop(0.45, isGold ? '#f59e0b' : '#dc2626');
+                lg.addColorStop(1, isGold ? '#92400e' : '#7f1d1d');
+                ctx.fillStyle = lg;
+                ctx.beginPath();
+                ctx.ellipse(0, 14, 9.5, 11, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Nắp gỗ & tua rua vàng
+                ctx.fillStyle = '#29150e';
+                ctx.fillRect(-4.5, 2, 9, 2.5);
+                ctx.fillRect(-4.5, 24, 9, 2.5);
+                ctx.strokeStyle = '#f59e0b';
+                ctx.lineWidth = 1.4;
+                ctx.beginPath();
+                ctx.moveTo(0, 26.5);
+                ctx.lineTo(0, 34);
+                ctx.stroke();
+
+                ctx.restore();
+            });
+            ctx.restore();
+        }
+
+        function drawRealisticPotAndHearth(pot, t, flicker) {
+            ctx.save();
+
+            // 1. Bóng đổ mềm dưới bếp
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+            ctx.beginPath();
+            ctx.ellipse(pot.x, pot.y + 38, pot.r + 24, 18, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 2. Lớp AR Camera HUD siêu mảnh (tích hợp chất 2077 một cách tinh tế)
+            ctx.strokeStyle = state.potShieldTimer > 0 ? 'rgba(56, 189, 248, 0.8)' : 'rgba(245, 194, 107, 0.32)';
+            ctx.lineWidth = state.potShieldTimer > 0 ? 2.5 : 1.2;
+            ctx.setLineDash([8, 6]);
+            ctx.beginPath();
+            ctx.ellipse(pot.x, pot.y + 30, pot.r + 32, 22, 0, t * 0.4, t * 0.4 + Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // 3. Củi gỗ cháy đỏ than hồng dưới đáy nồi
+            const logs = [
+                [-28, 34, 0.25], [28, 34, -0.25], [-16, 40, -0.1], [16, 40, 0.12]
+            ];
+            for (const [ox, oy, rot] of logs) {
+                ctx.save();
+                ctx.translate(pot.x + ox, pot.y + oy);
+                ctx.rotate(rot);
+                ctx.fillStyle = '#26140c';
+                roundRect(ctx, -18, -4.5, 36, 9, 3);
+                ctx.fill();
+                // Đầu củi cháy than hồng
+                ctx.fillStyle = '#ea580c';
+                ctx.beginPath();
+                ctx.arc(ox > 0 ? -13 : 13, 0, 4, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            // 4. Ngọn lửa thật nhiều lớp (cộng sáng)
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            const boost = state.fireBoostTimer > 0 ? 1.3 : 1.0;
+            for (let i = -3; i <= 3; i++) {
+                const fx = pot.x + i * 11 + Math.sin(t * 12 + i) * 3;
+                const fh = (20 + (3 - Math.abs(i)) * 7 + Math.sin(t * 16 + i * 2) * 5) * boost * flicker;
+                const fg = ctx.createRadialGradient(fx, pot.y + 32, 2, fx, pot.y + 32 - fh * 0.4, fh);
+                fg.addColorStop(0, 'rgba(255, 250, 210, 0.92)');
+                fg.addColorStop(0.35, 'rgba(251, 146, 60, 0.78)');
+                fg.addColorStop(0.75, 'rgba(220, 38, 38, 0.45)');
+                fg.addColorStop(1, 'rgba(220, 38, 38, 0)');
+                ctx.fillStyle = fg;
+                ctx.beginPath();
+                ctx.ellipse(fx, pot.y + 30 - fh * 0.25, 11 * boost, fh * 0.65, 0, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+
+            // 5. Kiềng sắt 3 chân
+            ctx.strokeStyle = '#1f2937';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(pot.x - pot.r * 0.72, pot.y + 18);
+            ctx.lineTo(pot.x - pot.r * 0.85, pot.y + 42);
+            ctx.moveTo(pot.x + pot.r * 0.72, pot.y + 18);
+            ctx.lineTo(pot.x + pot.r * 0.85, pot.y + 42);
+            ctx.stroke();
+
+            // 6. Thân Nồi Nhôm / Gang Lớn Truyền Thống (đổ bóng kim loại chân thực + ánh lửa phản chiếu)
+            const pw = pot.r * 1.72;
+            const ph = pot.r * 1.18;
+            const px = pot.x - pw / 2;
+            const py = pot.y - ph / 2 + 2;
+
+            // Quai nồi inox hai bên
+            ctx.strokeStyle = '#9ca3af';
+            ctx.lineWidth = 3.5;
+            ctx.beginPath();
+            ctx.arc(px, pot.y - 4, 9, Math.PI * 0.5, Math.PI * 1.5);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(px + pw, pot.y - 4, 9, -Math.PI * 0.5, Math.PI * 0.5);
+            ctx.stroke();
+
+            // Thân nồi trụ với gradient kim loại thực + ánh cam phản xạ từ bếp củi dưới đáy
+            const metalGrad = ctx.createLinearGradient(px, py, px + pw, py);
+            metalGrad.addColorStop(0, '#374151');
+            metalGrad.addColorStop(0.22, '#9ca3af');
+            metalGrad.addColorStop(0.38, '#e5e7eb');
+            metalGrad.addColorStop(0.62, '#6b7280');
+            metalGrad.addColorStop(0.88, '#374151');
+            metalGrad.addColorStop(1, '#1f2937');
+            ctx.fillStyle = metalGrad;
+            roundRect(ctx, px, py, pw, ph, 12);
+            ctx.fill();
+
+            // Ánh lửa phản chiếu đỏ cam ở đáy nồi
+            const bottomReflect = ctx.createLinearGradient(0, py + ph - 26, 0, py + ph);
+            bottomReflect.addColorStop(0, 'rgba(234, 88, 12, 0)');
+            bottomReflect.addColorStop(1, `rgba(251, 146, 60, ${0.45 * flicker})`);
+            ctx.fillStyle = bottomReflect;
+            roundRect(ctx, px, py + ph - 26, pw, 26, 10);
+            ctx.fill();
+
+            // Viền miệng nồi hình elip
+            ctx.fillStyle = '#1f2937';
+            ctx.strokeStyle = '#d1d5db';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.ellipse(pot.x, py + 4, pw * 0.5, 12, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // Nước luộc sôi sùng sục & các chiếc Bánh Chưng lá dong xanh xếp bên trong
+            ctx.fillStyle = '#14532d';
+            ctx.beginPath();
+            ctx.ellipse(pot.x, py + 5, pw * 0.46, 9.5, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            const boil = Math.sin(t * 7) * 1.4;
+            drawMiniBanhChung(ctx, pot.x - 16, py + 1 + boil, 20, -0.12);
+            drawMiniBanhChung(ctx, pot.x + 15, py + 2 - boil, 20, 0.14);
+            drawMiniBanhChung(ctx, pot.x, py - 3 + boil * 0.7, 22, 0.02);
+
+            // Nhãn thông số nhiệt độ AR nhỏ xíu trên thân nồi (chất 2077 vừa đủ tinh tế)
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.65)';
+            roundRect(ctx, pot.x - 28, pot.y + 4, 56, 16, 4);
+            ctx.fill();
+            ctx.fillStyle = '#fde68a';
+            ctx.font = "600 9px 'Inter', monospace";
+            ctx.textAlign = 'center';
+            const temp = state.fireBoostTimer > 0 ? "104.2°C" : "99.4°C";
+            ctx.fillText(temp, pot.x, pot.y + 15);
+
+            // Vòm Khiên Lì Xì bảo vệ
+            if (state.potShieldTimer > 0) {
+                const sg = ctx.createRadialGradient(pot.x, pot.y, pot.r * 0.5, pot.x, pot.y, pot.r + 34);
+                sg.addColorStop(0, 'rgba(56, 189, 248, 0.02)');
+                sg.addColorStop(0.85, 'rgba(56, 189, 248, 0.16)');
+                sg.addColorStop(1, 'rgba(186, 230, 253, 0.45)');
+                ctx.fillStyle = sg;
+                ctx.beginPath();
+                ctx.arc(pot.x, pot.y, pot.r + 34, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            ctx.restore();
+        }
+
+        function drawMiniBanhChung(c, x, y, size, rot) {
+            c.save();
+            c.translate(x, y);
+            c.rotate(rot);
+            const g = c.createLinearGradient(-size / 2, -size / 2, size / 2, size / 2);
+            g.addColorStop(0, '#22c55e');
+            g.addColorStop(0.5, '#15803d');
+            g.addColorStop(1, '#14532d');
+            c.fillStyle = g;
+            c.strokeStyle = '#052e16';
+            c.lineWidth = 1;
+            roundRect(c, -size / 2, -size / 2, size, size * 0.78, 3);
+            c.fill();
+            c.stroke();
+            // Dây lạt tre vàng buộc chữ thập
+            c.strokeStyle = '#fef08a';
+            c.lineWidth = 1.3;
+            c.beginPath();
+            c.moveTo(-size / 2, -size * 0.11); c.lineTo(size / 2, -size * 0.11);
+            c.moveTo(0, -size / 2); c.lineTo(0, size * 0.28);
+            c.stroke();
+            c.restore();
+        }
+
+        function drawDefenders(pot, t) {
+            for (const d of state.defenders) {
+                const x = pot.x + Math.cos(d.angle) * (pot.r + 42);
+                const y = pot.y + Math.sin(d.angle) * (pot.r + 22) + Math.sin(d.phase) * 1.5;
+
+                ctx.save();
+                // Bóng tiếp đất
+                ctx.fillStyle = 'rgba(0,0,0,0.45)';
+                ctx.beginPath();
+                ctx.ellipse(x, y + 10, 9, 4, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Thân áo dài
+                ctx.fillStyle = state.freezeTimer > 0 ? '#7dd3fc' : d.outfit;
+                ctx.beginPath();
+                ctx.moveTo(x - 6, y + 8);
+                ctx.lineTo(x - 4, y - 3);
+                ctx.lineTo(x + 4, y - 3);
+                ctx.lineTo(x + 6, y + 8);
+                ctx.closePath();
+                ctx.fill();
+
+                // Đầu & tóc đen
+                ctx.fillStyle = '#fed7aa';
+                ctx.beginPath();
+                ctx.arc(x, y - 8, 5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#18181b';
+                ctx.beginPath();
+                ctx.arc(x, y - 9.5, 5, Math.PI, 0);
+                ctx.fill();
+
+                // Kính AR nhỏ sáng xanh
+                ctx.fillStyle = state.freezeTimer > 0 ? '#e0f2fe' : '#38bdf8';
+                ctx.fillRect(x - 3.5, y - 8.5, 7, 2);
+
+                // Tên người xem mờ nhẹ phía dưới
+                ctx.font = "600 8px 'Be Vietnam Pro', sans-serif";
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+                ctx.textAlign = 'center';
+                const label = d.name.length > 9 ? d.name.slice(0, 8) + "…" : d.name;
+                ctx.fillText(label, x, y + 19);
+                ctx.restore();
+            }
+        }
+
+        function drawRealisticEnemy(e, t) {
+            ctx.save();
+            // Bóng đổ trên mặt sân gạch
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
+            ctx.beginPath();
+            ctx.ellipse(e.x, e.y + e.radius * 0.85, e.radius * 0.9, e.radius * 0.35, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.translate(e.x, e.y);
+
+            if (e.kind === 'traffic') {
+                // Xe máy kẹt xe có đèn pha sáng rọi xuống sân
+                const beam = ctx.createLinearGradient(0, 8, 0, 42);
+                beam.addColorStop(0, 'rgba(254, 240, 138, 0.32)');
+                beam.addColorStop(1, 'rgba(254, 240, 138, 0)');
+                ctx.fillStyle = beam;
+                ctx.beginPath();
+                ctx.moveTo(-5, 8); ctx.lineTo(5, 8); ctx.lineTo(18, 42); ctx.lineTo(-18, 42);
+                ctx.closePath(); ctx.fill();
+
+                ctx.fillStyle = e.hitFlash > 0 ? '#ffffff' : '#991b1b';
+                roundRect(ctx, -9, -12, 18, 22, 6); ctx.fill();
+                ctx.fillStyle = '#1f2937';
+                ctx.fillRect(-12, -4, 24, 3); // Tay lái
+                ctx.fillStyle = '#fef08a';
+                ctx.beginPath(); ctx.arc(0, 9, 3.2, 0, Math.PI * 2); ctx.fill();
+            } else if (e.kind === 'deadline') {
+                // Tập hồ sơ Deadline đóng dấu đỏ URGENT
+                ctx.rotate(Math.sin(e.wobble) * 0.12);
+                ctx.fillStyle = e.hitFlash > 0 ? '#ffffff' : '#f8fafc';
+                ctx.strokeStyle = '#cbd5e1';
+                ctx.lineWidth = 1.2;
+                roundRect(ctx, -12, -14, 24, 28, 3);
+                ctx.fill(); ctx.stroke();
+                ctx.fillStyle = '#dc2626';
+                ctx.fillRect(-9, -8, 18, 6);
+                ctx.fillStyle = '#ffffff';
+                ctx.font = "800 5.5px 'Inter', sans-serif";
+                ctx.textAlign = 'center';
+                ctx.fillText("KPI", 0, -3.5);
+                ctx.fillStyle = '#94a3b8';
+                ctx.fillRect(-8, 2, 16, 2);
+                ctx.fillRect(-8, 6, 12, 2);
+            } else if (e.kind === 'bill') {
+                // Phong bì hóa đơn cuối năm
+                ctx.fillStyle = e.hitFlash > 0 ? '#ffffff' : '#fef3c7';
+                ctx.strokeStyle = '#d97706';
+                ctx.lineWidth = 1.5;
+                roundRect(ctx, -14, -10, 28, 20, 3);
+                ctx.fill(); ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(-14, -10); ctx.lineTo(0, 1); ctx.lineTo(14, -10);
+                ctx.stroke();
+                ctx.fillStyle = '#b91c1c';
+                ctx.beginPath(); ctx.arc(0, 1, 3.5, 0, Math.PI * 2); ctx.fill();
+            } else if (e.kind === 'auntie') {
+                // BOSS CÔ HÀNG XÓM: Chân dung minh họa chi tiết + đèn flash điện thoại soi thẳng vào bếp
+                const flashBeam = ctx.createLinearGradient(14, 4, 26, 75);
+                flashBeam.addColorStop(0, 'rgba(255, 255, 255, 0.35)');
+                flashBeam.addColorStop(1, 'rgba(255, 255, 255, 0)');
+                ctx.fillStyle = flashBeam;
+                ctx.beginPath();
+                ctx.moveTo(10, 4); ctx.lineTo(18, 4); ctx.lineTo(36, 72); ctx.lineTo(-10, 72);
+                ctx.closePath(); ctx.fill();
+
+                // Khung tròn chân dung nổi bật
+                ctx.fillStyle = e.hitFlash > 0 ? '#ffffff' : '#3b0764';
+                ctx.strokeStyle = '#f472b6';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath(); ctx.arc(0, 0, 25, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+                // Áo hoa bà ba
+                ctx.fillStyle = '#be185d';
+                ctx.beginPath(); ctx.arc(0, 18, 17, Math.PI, 0); ctx.fill();
+                // Khuôn mặt & tóc xoăn lô uốn
+                ctx.fillStyle = '#fde68a';
+                ctx.beginPath(); ctx.arc(0, -1, 12, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#27272a';
+                ctx.beginPath(); ctx.arc(-9, -8, 6, 0, Math.PI * 2); ctx.arc(9, -8, 6, 0, Math.PI * 2); ctx.arc(0, -12, 7, 0, Math.PI * 2); ctx.fill();
+                // Lô cuốn tóc hồng
+                ctx.fillStyle = '#f472b6';
+                ctx.fillRect(-12, -13, 5, 3); ctx.fillRect(7, -13, 5, 3);
+                // Mắt kính sắc sảo
+                ctx.strokeStyle = '#18181b'; ctx.lineWidth = 1.4;
+                ctx.strokeRect(-7, -3, 5, 3.5); ctx.strokeRect(2, -3, 5, 3.5);
+                // Điện thoại đang quay livestream
+                ctx.fillStyle = '#111827';
+                roundRect(ctx, 11, -3, 9, 14, 2); ctx.fill();
+                ctx.fillStyle = '#ef4444';
+                ctx.beginPath(); ctx.arc(15.5, 0, 1.8, 0, Math.PI * 2); ctx.fill();
+            } else if (e.kind === 'kpi') {
+                // BOSS SẾP TỔNG: Vest đen, cà vạt đỏ, mắt kính ánh xanh màn hình laptop
+                ctx.fillStyle = e.hitFlash > 0 ? '#ffffff' : '#0f172a';
+                ctx.strokeStyle = '#38bdf8';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+                // Vest & Cà vạt đỏ
+                ctx.fillStyle = '#1e293b';
+                ctx.beginPath(); ctx.arc(0, 19, 18, Math.PI, 0); ctx.fill();
+                ctx.fillStyle = '#f8fafc';
+                ctx.beginPath(); ctx.moveTo(-5, 8); ctx.lineTo(5, 8); ctx.lineTo(0, 18); ctx.closePath(); ctx.fill();
+                ctx.fillStyle = '#dc2626';
+                ctx.fillRect(-1.5, 9, 3, 10);
+
+                // Đầu & kính phản sáng màn hình
+                ctx.fillStyle = '#fed7aa';
+                ctx.beginPath(); ctx.arc(0, -2, 11.5, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#09090b';
+                ctx.beginPath(); ctx.arc(0, -6, 11.5, Math.PI, 0); ctx.fill();
+                ctx.fillStyle = '#38bdf8';
+                ctx.fillRect(-8, -4, 6, 3.5); ctx.fillRect(2, -4, 6, 3.5);
+            } else if (e.kind === 'mecha_nian') {
+                // SIÊU BOSS QUÁI NIÊN THÉP: Mặt nạ giáp kim loại đỏ đen & mắt quang học
+                const g = ctx.createRadialGradient(0, -6, 4, 0, 0, 34);
+                g.addColorStop(0, e.hitFlash > 0 ? '#ffffff' : '#991b1b');
+                g.addColorStop(0.6, '#3f1216');
+                g.addColorStop(1, '#111827');
+                ctx.fillStyle = g;
+                ctx.strokeStyle = '#f59e0b';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.moveTo(0, -32);
+                ctx.lineTo(28, -14);
+                ctx.lineTo(24, 22);
+                ctx.lineTo(0, 32);
+                ctx.lineTo(-24, 22);
+                ctx.lineTo(-28, -14);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                // Sừng vàng kim loại hai bên
+                ctx.fillStyle = '#fbbf24';
+                ctx.beginPath();
+                ctx.moveTo(-16, -22); ctx.lineTo(-28, -38); ctx.lineTo(-8, -26); ctx.closePath(); ctx.fill();
+                ctx.beginPath();
+                ctx.moveTo(16, -22); ctx.lineTo(28, -38); ctx.lineTo(8, -26); ctx.closePath(); ctx.fill();
+
+                // Đôi mắt quang học đỏ rực
+                ctx.fillStyle = '#ef4444';
+                ctx.shadowColor = '#ef4444';
+                ctx.shadowBlur = 12;
+                ctx.beginPath();
+                ctx.moveTo(-15, -4); ctx.lineTo(-5, 0); ctx.lineTo(-14, 4); ctx.closePath(); ctx.fill();
+                ctx.beginPath();
+                ctx.moveTo(15, -4); ctx.lineTo(5, 0); ctx.lineTo(14, 4); ctx.closePath(); ctx.fill();
+                ctx.shadowBlur = 0;
+
+                // Hàm răng thép
+                ctx.fillStyle = '#e5e7eb';
+                for (let rx = -12; rx <= 12; rx += 6) {
+                    ctx.fillRect(rx - 1.5, 13, 3, 6);
+                }
+            }
+
+            // Thanh máu gọn gàng & tên phía trên
+            const barW = e.radius * 2;
+            const by = -e.radius - 10;
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+            roundRect(ctx, -barW / 2, by, barW, 4, 2); ctx.fill();
+            ctx.fillStyle = e.kind === 'kpi' ? '#38bdf8' : (e.kind === 'auntie' ? '#f472b6' : '#ef4444');
+            roundRect(ctx, -barW / 2, by, barW * Math.max(0, e.hp / e.maxHp), 4, 2); ctx.fill();
+
+            ctx.font = `600 ${e.radius > 20 ? 10 : 8.5}px 'Be Vietnam Pro', sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+            ctx.lineWidth = 2.5;
+            ctx.strokeText(e.name, 0, by - 4);
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillText(e.name, 0, by - 4);
+
+            ctx.restore();
+        }
+
+        function drawSpeechAttackBubble(b) {
+            ctx.save();
+            ctx.font = "600 10.5px 'Be Vietnam Pro', sans-serif";
+            const tw = ctx.measureText(b.text).width + 18;
+            ctx.fillStyle = b.theme === 'kpi' ? 'rgba(12, 74, 110, 0.92)' : 'rgba(255, 255, 255, 0.94)';
+            ctx.strokeStyle = b.theme === 'kpi' ? '#38bdf8' : '#f472b6';
+            ctx.lineWidth = 1.4;
+            roundRect(ctx, b.x - tw / 2, b.y - 12, tw, 24, 12);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = b.theme === 'kpi' ? '#e0f2fe' : '#18181b';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(b.text, b.x, b.y);
+            ctx.restore();
+        }
+
+        function drawRealisticLion(l, t) {
+            ctx.save();
+            // Dải thân lụa đỏ viền vàng uốn lượn phía sau đầu lân
+            for (let i = l.trail.length - 1; i >= 1; i--) {
+                const pt = l.trail[i];
+                const r = 18 - i * 1.1;
+                ctx.fillStyle = i % 2 === 0 ? 'rgba(185, 28, 28, 0.85)' : 'rgba(217, 119, 6, 0.85)';
+                ctx.strokeStyle = '#fde047';
+                ctx.lineWidth = 1.2;
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, Math.max(5, r), 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+            }
+
+            // Đầu Lân Truyền Thống chế tác tinh xảo
+            ctx.translate(l.x, l.y);
+            const pulse = 1 + Math.sin(l.angle) * 0.06;
+            ctx.scale(pulse, pulse);
+
+            // Hào quang ấm áp
+            const aura = ctx.createRadialGradient(0, 0, 8, 0, 0, 38);
+            aura.addColorStop(0, 'rgba(251, 191, 36, 0.45)');
+            aura.addColorStop(1, 'rgba(251, 191, 36, 0)');
+            ctx.fillStyle = aura;
+            ctx.beginPath(); ctx.arc(0, 0, 38, 0, Math.PI * 2); ctx.fill();
+
+            // Khung đầu sơn mài đỏ viền vàng
+            ctx.fillStyle = '#b91c1c';
+            ctx.strokeStyle = '#fde047';
+            ctx.lineWidth = 2.8;
+            ctx.beginPath(); ctx.arc(0, 0, 23, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+            // Lông trắng hai bên má & trán
+            ctx.fillStyle = '#f8fafc';
+            ctx.beginPath(); ctx.arc(-16, -6, 6, 0, Math.PI * 2); ctx.arc(16, -6, 6, 0, Math.PI * 2); ctx.fill();
+            // Sừng vàng giữa trán
+            ctx.fillStyle = '#f59e0b';
+            ctx.beginPath(); ctx.moveTo(-5, -18); ctx.lineTo(0, -30); ctx.lineTo(5, -18); ctx.closePath(); ctx.fill();
+            // Đôi mắt Lân to sáng có thần
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath(); ctx.arc(-8, -3, 5.5, 0, Math.PI * 2); ctx.arc(8, -3, 5.5, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#09090b';
+            ctx.beginPath(); ctx.arc(-8, -3, 2.8, 0, Math.PI * 2); ctx.arc(8, -3, 2.8, 0, Math.PI * 2); ctx.fill();
+            // Miệng rộng rực rỡ
+            ctx.fillStyle = '#450a0a';
+            ctx.beginPath(); ctx.ellipse(0, 10, 12, 6, 0, 0, Math.PI * 2); ctx.fill();
+
+            ctx.font = "700 10px 'Be Vietnam Pro', sans-serif";
+            ctx.fillStyle = '#fef08a';
+            ctx.textAlign = 'center';
+            ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+            ctx.lineWidth = 3;
+            ctx.strokeText(`Lân ${l.owner}`, 0, -34);
+            ctx.fillText(`Lân ${l.owner}`, 0, -34);
+            ctx.restore();
+        }
+
+        function drawRealisticCarp(c, t) {
+            ctx.save();
+            ctx.translate(c.x, c.y);
+            ctx.rotate(Math.atan2(c.vy, c.vx));
+
+            // Luồng phản lực xanh ngọc tinh tế
+            const plume = ctx.createLinearGradient(-24, 0, -64, 0);
+            plume.addColorStop(0, 'rgba(186, 230, 253, 0.9)');
+            plume.addColorStop(0.5, 'rgba(56, 189, 248, 0.5)');
+            plume.addColorStop(1, 'rgba(56, 189, 248, 0)');
+            ctx.fillStyle = plume;
+            ctx.beginPath();
+            ctx.moveTo(-24, -6); ctx.lineTo(-64 - Math.sin(t * 25) * 8, 0); ctx.lineTo(-24, 6);
+            ctx.closePath(); ctx.fill();
+
+            // Đuôi cá chép lụa mềm mại
+            ctx.fillStyle = 'rgba(251, 146, 60, 0.85)';
+            ctx.beginPath();
+            ctx.moveTo(-20, 0);
+            ctx.quadraticCurveTo(-34, -15, -40, -10);
+            ctx.lineTo(-32, 0);
+            ctx.lineTo(-40, 10);
+            ctx.quadraticCurveTo(-34, 15, -20, 0);
+            ctx.fill();
+
+            // Thân Cá Chép Vàng ánh kim
+            const bodyG = ctx.createLinearGradient(0, -12, 0, 12);
+            bodyG.addColorStop(0, '#fde047');
+            bodyG.addColorStop(0.5, '#f97316');
+            bodyG.addColorStop(1, '#b45309');
+            ctx.fillStyle = bodyG;
+            ctx.strokeStyle = '#fef3c7';
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 26, 12, 0, 0, Math.PI * 2);
+            ctx.fill(); ctx.stroke();
+
+            // Mắt & râu cá chép
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath(); ctx.arc(15, -3, 2.5, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+
+            ctx.save();
+            ctx.font = "600 10px 'Be Vietnam Pro', sans-serif";
+            ctx.fillStyle = '#bae6fd';
+            ctx.textAlign = 'center';
+            ctx.strokeStyle = 'rgba(0,0,0,0.8)';
+            ctx.lineWidth = 2.5;
+            ctx.strokeText(`Cá Chép • ${c.owner}`, c.x, c.y - 22);
+            ctx.fillText(`Cá Chép • ${c.owner}`, c.x, c.y - 22);
+            ctx.restore();
+        }
+
+        function drawRealisticEnvelope(env) {
+            ctx.save();
+            ctx.translate(env.x, env.y);
+            ctx.rotate(Math.sin(env.sway) * 0.22);
+            // Phong bao lì xì đỏ giấy gấm ép kim vàng
+            const g = ctx.createLinearGradient(-10, -14, 10, 14);
+            g.addColorStop(0, '#dc2626');
+            g.addColorStop(1, '#991b1b');
+            ctx.fillStyle = g;
+            ctx.strokeStyle = '#fcd34d';
+            ctx.lineWidth = 1.4;
+            roundRect(ctx, -10, -14, 20, 28, 3);
+            ctx.fill(); ctx.stroke();
+            // Nắp phong bao & vòng tròn vàng chữ Lộc
+            ctx.beginPath();
+            ctx.moveTo(-10, -6); ctx.quadraticCurveTo(0, 0, 10, -6);
+            ctx.stroke();
+            ctx.fillStyle = '#fde047';
+            ctx.beginPath(); ctx.arc(0, 4, 5.5, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#991b1b';
+            ctx.font = "800 7px 'Be Vietnam Pro', sans-serif";
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText("LỘC", 0, 4.5);
+            ctx.restore();
+        }
+
+        function drawHeartShape(c, x, y, size) {
+            c.beginPath();
+            c.moveTo(x, y);
+            c.bezierCurveTo(x - size, y - size * 0.8, x - size * 1.4, y + size * 0.4, x, y + size * 1.2);
+            c.bezierCurveTo(x + size * 1.4, y + size * 0.4, x + size, y - size * 0.8, x, y);
+            c.fill();
+        }
+
+        function roundRect(c, x, y, w, h, r) {
+            c.beginPath();
+            c.moveTo(x + r, y);
+            c.lineTo(x + w - r, y);
+            c.quadraticCurveTo(x + w, y, x + w, y + r);
+            c.lineTo(x + w, y + h - r);
+            c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+            c.lineTo(x + r, y + h);
+            c.quadraticCurveTo(x, y + h, x, y + h - r);
+            c.lineTo(x, y + r);
+            c.quadraticCurveTo(x, y, x + r, y);
+            c.closePath();
+        }
+
+        /**
+         * =====================================================================
+         * PHẦN 11: VÒNG LẶP CHÍNH & SỰ KIỆN TƯƠNG TÁC
+         * =====================================================================
+         */
+        function gameLoop(ts) {
+            const dt = Math.min((ts - lastTime) / 1000, 0.05);
+            lastTime = ts;
+            update(dt);
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        function bindEvents() {
+            window.addEventListener('resize', resizeCanvas);
+
+            // Theo dõi thay đổi kích thước khung điện thoại (hữu ích khi iframe Preview mới mở ra)
+            if (typeof ResizeObserver !== 'undefined') {
+                const ro = new ResizeObserver(() => {
+                    const rect = stageContainer.getBoundingClientRect();
+                    if (rect.width >= 10 && rect.height >= 10 && (Math.abs(rect.width - W) > 1 || Math.abs(rect.height - H) > 1)) {
+                        resizeCanvas();
+                    }
+                });
+                ro.observe(stageContainer);
+            }
+
+            // Chạm hoặc click lên màn hình Live để thả tim tiếp củi
+            canvas.addEventListener('pointerdown', () => {
+                if (state.running) triggerViewerAction('like');
+            });
+
+            // Bật/tắt hiệu ứng âm thanh môi trường (Tone.js)
+            document.getElementById('btnSfx').addEventListener('click', () => SoundFX.toggle());
+
+            // Bật/tắt chế độ Auto Phòng Live
+            document.getElementById('btnAutoLive').addEventListener('click', () => {
+                state.autoLive = !state.autoLive;
+                const btn = document.getElementById('btnAutoLive');
+                const dot = document.getElementById('autoDot');
+                const label = document.getElementById('autoLabel');
+                if (state.autoLive) {
+                    btn.className = "studio-btn px-3 py-1.5 rounded-xl bg-emerald-600/20 border border-emerald-500/40 text-xs font-semibold text-emerald-300 flex items-center gap-1.5";
+                    dot.className = "w-2 h-2 rounded-full bg-emerald-400 animate-pulse";
+                    label.textContent = "Auto Phòng Live: BẬT";
+                } else {
+                    btn.className = "studio-btn px-3 py-1.5 rounded-xl bg-[#181a21] border border-white/10 text-xs font-semibold text-zinc-300 flex items-center gap-1.5";
+                    dot.className = "w-2 h-2 rounded-full bg-zinc-500";
+                    label.textContent = "Auto Phòng Live: TẮT";
+                }
+            });
+
+            // Điều khiển Giọng Đọc AI MC
+            document.getElementById('btnAiVoice').addEventListener('click', () => AIVoiceMC.toggle());
+            document.getElementById('voiceSelect').addEventListener('change', (e) => {
+                AIVoiceMC.voiceName = e.target.value;
+            });
+            document.getElementById('btnTestVoice').addEventListener('click', () => {
+                if (!AIVoiceMC.enabled) AIVoiceMC.toggle();
+                else AIVoiceMC.enqueue("Chào mừng anh em ghé bếp bánh chưng đêm ba mươi! Bấm thả tim tiếp lửa hoặc đốt pháo đuổi cô hàng xóm ngay nào!", "excited", true);
+            });
+
+            const triggerCustomSpeech = () => {
+                const input = document.getElementById('customSpeechInput');
+                const val = input.value.trim();
+                if (!val) return;
+                if (!AIVoiceMC.enabled) {
+                    AIVoiceMC.enabled = true;
+                    const btn = document.getElementById('btnAiVoice');
+                    btn.textContent = "Đang Bật AI";
+                    btn.className = "studio-btn px-3 py-1.5 rounded-xl bg-emerald-500 text-zinc-950 font-bold text-xs shadow-sm";
+                }
+                AIVoiceMC.enqueue(val, "sarcastic", true);
+                addLiveChat("MC AI", val, true);
+                input.value = "";
+            };
+            document.getElementById('btnSpeakCustom').addEventListener('click', triggerCustomSpeech);
+            document.getElementById('customSpeechInput').addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') triggerCustomSpeech();
+            });
+
+            document.getElementById('btnRestart').addEventListener('click', resetGame);
+        }
+
+        window.onload = function() {
+            resizeCanvas();
+            initAtmosphere();
+            initDefenders();
+            bindEvents();
+            addLiveChat("Bếp Tết 2077", "Chào bà con! Bấm 'Bật Giọng AI' bên phải để nghe MC AI bình luận trực tiếp nhé!", true);
+            updateHUD();
+            lastTime = performance.now();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>

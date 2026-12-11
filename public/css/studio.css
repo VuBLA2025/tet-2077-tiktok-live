@@ -1,0 +1,153 @@
+:root {
+  --studio-bg: #0b0c10;
+  --studio-panel: #14161c;
+  --studio-border: rgba(255, 255, 255, 0.08);
+  --tiktok-rose: #fe2c55;
+  --warm-gold: #f5c26b;
+}
+
+html, body {
+  font-family: 'Be Vietnam Pro', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.studio-body {
+  background-color: var(--studio-bg);
+  background-image:
+    radial-gradient(ellipse at 20% 0%, rgba(180, 62, 32, 0.14) 0%, transparent 50%),
+    radial-gradient(ellipse at 85% 100%, rgba(254, 44, 85, 0.08) 0%, transparent 45%);
+  color: #f3f4f6;
+  overflow-x: hidden;
+}
+
+.overlay-body {
+  margin: 0;
+  padding: 0;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background: transparent;
+  color: #f3f4f6;
+}
+
+/* Khung điện thoại chuẩn TikTok Live 9:16 cho preview */
+.phone-bezel {
+  position: relative;
+  width: 100%;
+  max-width: 396px;
+  aspect-ratio: 9 / 16;
+  max-height: 86vh;
+  background: #06070a;
+  border-radius: 34px;
+  padding: 6px;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.14),
+    0 25px 65px rgba(0, 0, 0, 0.85),
+    0 0 40px rgba(217, 119, 6, 0.12);
+}
+
+.tiktok-screen {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 28px;
+  overflow: hidden;
+  background: #08090d;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.tk-glass {
+  background: rgba(12, 13, 18, 0.52);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.chat-fade-mask {
+  mask-image: linear-gradient(to top, rgba(0, 0, 0, 1) 72%, rgba(0, 0, 0, 0) 100%);
+  -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 1) 72%, rgba(0, 0, 0, 0) 100%);
+}
+
+@keyframes giftToastIn {
+  0% { transform: translateX(-110%); opacity: 0; }
+  12% { transform: translateX(0); opacity: 1; }
+  84% { transform: translateX(0); opacity: 1; }
+  100% { transform: translateX(-20px); opacity: 0; }
+}
+.gift-toast {
+  animation: giftToastIn 3.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes voiceBar {
+  0%, 100% { height: 4px; }
+  50% { height: 14px; }
+}
+.ai-wave span {
+  display: inline-block;
+  width: 2.5px;
+  border-radius: 99px;
+  background: #f5c26b;
+  animation: voiceBar 0.7s ease-in-out infinite;
+}
+.ai-wave span:nth-child(2) { animation-delay: 0.15s; }
+.ai-wave span:nth-child(3) { animation-delay: 0.3s; }
+.ai-wave span:nth-child(4) { animation-delay: 0.45s; }
+
+@keyframes chatSlideUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.chat-line {
+  animation: chatSlideUp 0.22s ease-out forwards;
+}
+
+.studio-btn {
+  transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  user-select: none;
+}
+.studio-btn:hover {
+  border-color: rgba(255, 255, 255, 0.22);
+}
+.studio-btn:active {
+  transform: scale(0.97);
+}
+
+.camera-vignette {
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 55%, transparent 56%, rgba(0, 0, 0, 0.48) 100%);
+}
+
+/* Native modal dialog top-layer & scroll containment */
+dialog:modal {
+  overscroll-behavior: contain;
+  border: none;
+  padding: 0;
+  background: transparent;
+  max-width: min(92vw, 560px);
+  color: inherit;
+}
+
+dialog::backdrop {
+  background: rgba(4, 6, 10, 0.76);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gift-toast,
+  .chat-line,
+  .ai-wave span {
+    animation: none;
+  }
+}
+
+::-webkit-scrollbar { width: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.15); border-radius: 99px; }

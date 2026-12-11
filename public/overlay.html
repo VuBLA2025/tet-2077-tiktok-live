@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>TẾT 2077 • OBS Overlay 1080x1920</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+  <script src="/socket.io/socket.io.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;1,500&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/studio.css">
+</head>
+<body class="overlay-body flex items-center justify-center">
+  <main id="stageContainer" class="relative w-full h-full max-w-[100vw] max-h-[100vh] aspect-[9/16] overflow-hidden select-none">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Camera vignette (hidden in transparent AR mode via JS) -->
+    <div id="vignetteLayer" class="absolute inset-0 camera-vignette z-10"></div>
+
+    <!-- AR TELEMETRY HUD (Safe-top adjustable via ?safeTop=%) -->
+    <header id="hudTopBar" class="absolute top-0 left-0 right-0 px-4 pt-4 z-20 pointer-events-none flex flex-col gap-2">
+      <div class="tk-glass rounded-2xl px-3.5 py-2.5 flex flex-col gap-1.5 shadow-lg">
+        <div class="flex items-center justify-between text-[11px]">
+          <div class="flex items-center gap-1.5 font-semibold text-amber-200">
+            <span class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>
+            <span>ĐỘ BỀN NỒI BÁNH CHƯNG</span>
+            <span id="potShieldBadge" class="hidden px-1.5 py-0.5 rounded bg-sky-500/25 border border-sky-400/50 text-[9.5px] text-sky-200">KHIÊN LÌ XÌ</span>
+          </div>
+          <span id="timerDisplay" class="font-mono font-bold text-white text-xs tracking-wider">01:30</span>
+        </div>
+
+        <div class="w-full h-2.5 bg-black/50 rounded-full overflow-hidden border border-white/10">
+          <div id="potHpBar" class="h-full bg-gradient-to-r from-emerald-500 to-amber-300 transition-all duration-300 rounded-full" style="width: 100%;"></div>
+        </div>
+
+        <div class="flex items-center justify-between text-[10.5px] text-zinc-300">
+          <div class="flex items-center gap-2 flex-1 mr-3">
+            <span class="text-amber-300/90 font-medium whitespace-nowrap">Độ chín:</span>
+            <div class="flex-1 h-1.5 bg-white/10 rounded-full overflow-hidden">
+              <div id="cookProgressBar" class="h-full bg-gradient-to-r from-orange-500 to-amber-200 transition-all duration-300" style="width: 0%;"></div>
+            </div>
+            <span id="cookPercentText" class="font-mono font-semibold text-amber-200">0%</span>
+          </div>
+          <span id="potHpText" class="font-mono text-[10px] text-zinc-300">1000 HP</span>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between gap-2">
+        <div class="tk-glass px-3 py-1 rounded-full text-[11px] text-amber-200 font-medium truncate max-w-[66%]">
+          Top 1: <span id="mvpName" class="text-white font-semibold">Chưa có</span>
+        </div>
+        <div id="freezeAlert" class="hidden px-2.5 py-0.5 rounded-full bg-sky-500/85 text-[10.5px] font-bold text-white shadow">
+          ĐÓNG BĂNG KPI
+        </div>
+      </div>
+    </header>
+
+    <!-- AI VOICE SUBTITLE -->
+    <div id="aiCaptionBox" class="hidden absolute top-[148px] left-4 right-4 z-30 pointer-events-none transition-opacity duration-300">
+      <div class="tk-glass border-amber-400/35 rounded-2xl px-3.5 py-2.5 flex items-center gap-2.5 shadow-lg">
+        <div class="ai-wave flex items-center gap-[2px] h-4 flex-shrink-0">
+          <span></span><span></span><span></span><span></span>
+        </div>
+        <div class="min-w-0 flex-1">
+          <div class="text-[9.5px] font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+            <span>AI MC LIVESTREAM</span>
+            <span id="aiEngineTag" class="px-1.5 rounded bg-amber-400/20 text-[8.5px] text-amber-200">GEMINI VOICE</span>
+          </div>
+          <p id="aiCaptionText" class="text-xs text-white/95 font-medium leading-snug line-clamp-2"></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- GIFT TOASTS (WITH REAL VIEWER AVATARS) -->
+    <div id="giftToastContainer" role="region" aria-label="Thông báo quà tặng" class="absolute bottom-[148px] left-4 right-10 z-30 pointer-events-none flex flex-col gap-1.5 items-start"></div>
+
+    <!-- OPTIONAL FLOATING CHAT (?chat=1) -->
+    <div id="liveChatFeed" class="hidden absolute bottom-6 left-4 right-12 z-20 pointer-events-none max-h-[116px] overflow-hidden chat-fade-mask flex flex-col justify-end gap-1"></div>
+
+    <!-- END-OF-ROUND MODAL (NATIVE DIALOG) -->
+    <dialog id="endModal" closedby="closerequest" aria-labelledby="endTitle">
+      <div class="w-[340px] sm:w-[360px] bg-[#161419]/95 border border-amber-400/35 rounded-3xl p-5 shadow-2xl text-center">
+        <div id="endBadge" class="inline-block px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-[10px] font-bold uppercase tracking-widest text-amber-300 mb-2">
+          KẾT THÚC PHIÊN NẤU
+        </div>
+        <h1 id="endTitle" class="text-xl font-extrabold text-white tracking-tight mb-1.5">
+          Bánh Chưng Đã Chín Tới!
+        </h1>
+        <p id="endSubtitle" class="text-xs text-zinc-300 leading-relaxed mb-4">
+          Nồi bánh chưng đêm 30 đã giữ trọn lửa hồng bất chấp mọi sóng gió cuối năm.
+        </p>
+
+        <div class="bg-gradient-to-b from-amber-950/50 to-stone-900/80 border border-amber-500/30 rounded-2xl p-3.5 mb-4">
+          <div class="text-[10px] font-bold uppercase tracking-widest text-amber-400 mb-1">
+            QUẺ LỘC ĐẦU XUÂN CHO PHÒNG LIVE
+          </div>
+          <div id="fortuneTitle" class="text-sm font-bold text-amber-100 mb-1">
+            QUẺ THƯỢNG THƯỢNG — ĐẠI CÁT
+          </div>
+          <div id="fortuneText" class="text-xs text-zinc-300 italic leading-relaxed">
+            "Năm mới hanh thông, lương thưởng khởi sắc, vạn sự an lành."
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 text-xs mb-4">
+          <div class="bg-white/[0.04] rounded-xl p-2.5 border border-white/10">
+            <div class="text-zinc-400 text-[10px]">Mối nguy đã cản</div>
+            <div id="statKillsEnd" class="text-base font-bold text-white mt-0.5">0</div>
+          </div>
+          <div class="bg-white/[0.04] rounded-xl p-2.5 border border-white/10">
+            <div class="text-zinc-400 text-[10px]">Tổng Xu Phòng Live</div>
+            <div id="statCoinsEnd" class="text-base font-bold text-amber-300 mt-0.5">0 Xu</div>
+          </div>
+        </div>
+
+        <button id="btnRestart" type="button" autofocus class="studio-btn w-full py-3 rounded-2xl bg-[#fe2c55] hover:bg-[#e8254c] font-bold text-xs uppercase tracking-wider text-white shadow-lg">
+          Nấu Mẻ Bánh Mới
+        </button>
+        <p id="autoRestartNote" class="text-[10px] text-zinc-400 mt-2"></p>
+      </div>
+    </dialog>
+  </main>
+
+  <script type="module" src="/js/overlay.js"></script>
+</body>
+</html>
