@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;1,500&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/studio.css?v=5">
+  <link rel="stylesheet" href="/css/studio.css?v=6">
 </head>
 <body class="overlay-body flex items-center justify-center">
   <main id="stageContainer" class="relative w-[min(100vw,calc(100vh*9/16))] h-[min(100vh,calc(100vw*16/9))] overflow-hidden select-none">
@@ -20,8 +20,8 @@
     <div id="vignetteLayer" class="absolute inset-0 camera-vignette z-10"></div>
 
     <!-- AR TELEMETRY HUD (Safe-top adjustable via ?safeTop=%) -->
-    <header id="hudTopBar" class="absolute top-0 left-0 right-0 px-4 pt-4 z-20 pointer-events-none flex flex-col gap-2">
-      <div class="tk-glass rounded-2xl px-3.5 py-2.5 flex flex-col gap-1.5 shadow-lg">
+    <header id="hudTopBar" class="absolute top-0 left-0 right-0 px-3 pt-3 z-20 pointer-events-none flex flex-col gap-1.5">
+      <div class="tk-glass rounded-2xl px-3.5 py-2 flex flex-col gap-1.5 shadow-lg">
         <div class="flex items-center justify-between text-[11px]">
           <div class="flex items-center gap-1.5 font-semibold text-amber-200">
             <span class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>
@@ -47,37 +47,57 @@
         </div>
       </div>
 
-      <div class="flex items-center justify-between gap-2">
-        <div class="tk-glass px-3 py-1 rounded-full text-[11px] text-amber-200 font-medium truncate max-w-[66%]">
-          Top 1: <span id="mvpName" class="text-white font-semibold">Chưa có</span>
-        </div>
-        <div id="freezeAlert" class="hidden px-2.5 py-0.5 rounded-full bg-sky-500/85 text-[10.5px] font-bold text-white shadow">
-          ĐÓNG BĂNG KPI
-        </div>
+      <div id="freezeAlert" class="hidden self-end px-2.5 py-0.5 rounded-full bg-sky-500/85 text-[10px] font-bold text-white shadow">
+        ĐÓNG BĂNG KPI
       </div>
     </header>
 
-    <!-- AI VOICE SUBTITLE -->
-    <div id="aiCaptionBox" class="hidden absolute top-[148px] left-4 right-4 z-30 pointer-events-none transition-opacity duration-300">
-      <div class="tk-glass border-amber-400/35 rounded-2xl px-3.5 py-2.5 flex items-center gap-2.5 shadow-lg">
+    <!-- TOP 5 LEADERBOARD (TOP-LEFT) -->
+    <section id="leaderboardBox" aria-label="Bảng xếp hạng Top 5" class="absolute top-[94px] left-3 w-[47%] max-w-[206px] z-20 pointer-events-none">
+      <div class="tk-glass rounded-2xl px-2.5 py-2 shadow-lg">
+        <div class="flex items-center justify-between gap-1 text-[9.5px] font-bold tracking-wide text-amber-300 uppercase">
+          <span>🏆 TOP 5 ĐẠI GIA</span>
+          <span id="leaderboardTotalCoins" class="font-mono text-[9.5px] text-amber-100">0 Xu</span>
+        </div>
+        <ol id="leaderboardList" class="flex flex-col gap-1 mt-1.5"></ol>
+      </div>
+    </section>
+
+    <!-- AI VOICE SUBTITLE (TOP-RIGHT) -->
+    <div id="aiCaptionBox" class="hidden absolute top-[94px] right-3 w-[47%] max-w-[218px] z-30 pointer-events-none transition-opacity duration-300">
+      <div class="tk-glass border-amber-400/35 rounded-2xl px-2.5 py-2 flex items-center gap-2 shadow-lg">
         <div class="ai-wave flex items-center gap-[2px] h-4 flex-shrink-0">
           <span></span><span></span><span></span><span></span>
         </div>
         <div class="min-w-0 flex-1">
-          <div class="text-[9.5px] font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
-            <span>AI MC LIVESTREAM</span>
-            <span id="aiEngineTag" class="px-1.5 rounded bg-amber-400/20 text-[8.5px] text-amber-200">GEMINI VOICE</span>
+          <div class="text-[8.5px] font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1">
+            <span>AI MC</span>
+            <span id="aiEngineTag" class="px-1 rounded bg-amber-400/20 text-[8px] text-amber-200 truncate">NỮ HOAIMY</span>
           </div>
-          <p id="aiCaptionText" class="text-xs text-white/95 font-medium leading-snug line-clamp-2"></p>
+          <p id="aiCaptionText" class="text-[11px] text-white/95 font-medium leading-snug line-clamp-3"></p>
         </div>
       </div>
     </div>
 
     <!-- GIFT TOASTS (WITH REAL VIEWER AVATARS) -->
-    <div id="giftToastContainer" role="region" aria-label="Thông báo quà tặng" class="absolute bottom-[148px] left-4 right-10 z-30 pointer-events-none flex flex-col gap-1.5 items-start"></div>
+    <div id="giftToastContainer" role="region" aria-label="Thông báo quà tặng" class="absolute bottom-[122px] left-3 right-10 z-30 pointer-events-none flex flex-col gap-1.5 items-start"></div>
 
     <!-- OPTIONAL FLOATING CHAT (?chat=1) -->
-    <div id="liveChatFeed" class="hidden absolute bottom-6 left-4 right-12 z-20 pointer-events-none max-h-[116px] overflow-hidden chat-fade-mask flex flex-col justify-end gap-1"></div>
+    <div id="liveChatFeed" class="hidden absolute bottom-[122px] left-3 right-12 z-20 pointer-events-none max-h-[86px] overflow-hidden chat-fade-mask flex flex-col justify-end gap-1"></div>
+
+    <!-- GIFT EFFECT GUIDE (BOTTOM DOCK) -->
+    <section id="giftLegendBox" aria-label="Bảng quy đổi quà tặng" class="absolute bottom-2 left-2.5 right-2.5 z-20 pointer-events-none">
+      <div class="tk-glass rounded-2xl px-2.5 py-1.5 shadow-xl">
+        <div class="flex items-center justify-between text-[9px] font-bold uppercase tracking-wider">
+          <span class="text-amber-300">🎁 QUÀ TẶNG &amp; HIỆU ỨNG</span>
+          <div class="flex items-center gap-2 text-[8.5px] font-semibold normal-case text-zinc-300">
+            <span class="inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>Giữ lửa</span>
+            <span class="inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>Gọi Boss</span>
+          </div>
+        </div>
+        <div id="giftLegendGrid" class="grid grid-cols-4 gap-1 mt-1"></div>
+      </div>
+    </section>
 
     <!-- END-OF-ROUND MODAL (NATIVE DIALOG) -->
     <dialog id="endModal" closedby="closerequest" aria-labelledby="endTitle">
@@ -123,6 +143,6 @@
     </dialog>
   </main>
 
-  <script type="module" src="/js/overlay.js?v=5"></script>
+  <script type="module" src="/js/overlay.js?v=6"></script>
 </body>
 </html>

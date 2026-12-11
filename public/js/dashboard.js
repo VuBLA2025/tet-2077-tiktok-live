@@ -1,4 +1,4 @@
-import { pickAvatarColor, resolveSafeAvatarSrc } from './avatarCache.js?v=5';
+import { pickAvatarColor, resolveSafeAvatarSrc } from './avatarCache.js?v=6';
 
 const socket = typeof window.io === 'function' ? window.io() : null;
 
@@ -14,8 +14,10 @@ const ACTION_LABELS = {
 
 const LAYOUT_GROUPS = [
   { key: 'hud', title: '🔥 Thanh độ bền & độ chín nồi' },
+  { key: 'leaderboard', title: '🏆 Bảng xếp hạng Top 5 Đại Gia' },
+  { key: 'legend', title: '🎁 Bảng quy đổi Quà tặng' },
   { key: 'caption', title: '🎙️ Phụ đề AI MC' },
-  { key: 'toast', title: '🎁 Thông báo quà tặng' },
+  { key: 'toast', title: '🎉 Thông báo quà tặng' },
   { key: 'chat', title: '💬 Khung bình luận nổi' }
 ];
 
@@ -68,6 +70,8 @@ const el = {
   chkShowGiftToasts: document.getElementById('chkShowGiftToasts'),
   chkShowAiCaption: document.getElementById('chkShowAiCaption'),
   chkShowSpotlight: document.getElementById('chkShowSpotlight'),
+  chkShowLeaderboard: document.getElementById('chkShowLeaderboard'),
+  chkShowGiftLegend: document.getElementById('chkShowGiftLegend'),
 
   layoutControlsContainer: document.getElementById('layoutControlsContainer'),
   btnResetAllLayout: document.getElementById('btnResetAllLayout'),
@@ -233,6 +237,8 @@ function syncSettingsUI(s) {
   el.chkShowGiftToasts.checked = s.showGiftToasts !== false;
   el.chkShowAiCaption.checked = s.showAiCaption !== false;
   el.chkShowSpotlight.checked = s.showSpotlight !== false;
+  if (el.chkShowLeaderboard) el.chkShowLeaderboard.checked = s.showLeaderboard !== false;
+  if (el.chkShowGiftLegend) el.chkShowGiftLegend.checked = s.showGiftLegend !== false;
 
   // Layout sliders
   for (const g of LAYOUT_GROUPS) {
@@ -530,6 +536,12 @@ el.chkShowAiCaption.addEventListener('change', (e) => {
 });
 el.chkShowSpotlight.addEventListener('change', (e) => {
   pushSettingsPatch({ showSpotlight: e.target.checked });
+});
+el.chkShowLeaderboard?.addEventListener('change', (e) => {
+  pushSettingsPatch({ showLeaderboard: e.target.checked });
+});
+el.chkShowGiftLegend?.addEventListener('change', (e) => {
+  pushSettingsPatch({ showGiftLegend: e.target.checked });
 });
 
 el.btnResetStage.addEventListener('click', async () => {

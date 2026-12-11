@@ -1,5 +1,5 @@
-import { drawCircularAvatar, loadAvatar } from './avatarCache.js?v=5';
-import { preloadSprites, getSprite, drawCenteredSprite } from './spriteAtlas.js?v=5';
+import { drawCircularAvatar, loadAvatar } from './avatarCache.js?v=6';
+import { preloadSprites, getSprite, drawCenteredSprite } from './spriteAtlas.js?v=6';
 
 const DEFENDER_SLOTS = [
   { ox: 0,    oy: -104 },
@@ -288,7 +288,7 @@ export class TetBanhChungGame {
   getPotPos() {
     return {
       x: LOGICAL_W * 0.5,
-      y: LOGICAL_H * 0.74,
+      y: LOGICAL_H * 0.695,
       r: Math.max(24, Math.min(LOGICAL_W * 0.145, 56))
     };
   }
@@ -625,19 +625,25 @@ export class TetBanhChungGame {
   }
 
   getTopDonorText() {
-    let topName = 'Chưa có';
-    let topVal = 0;
-    for (const [k, v] of Object.entries(this.state.donors)) {
-      if (v.coins > topVal) {
-        topVal = v.coins;
-        topName = `${k} (${v.coins} Xu)`;
-      }
-    }
-    return topName;
+    const top = this.getTopDonors(1)[0];
+    return top ? `${top.name} (${top.coins} Xu)` : 'Chưa có';
+  }
+
+  getTopDonors(limit = 5) {
+    return Object.entries(this.state.donors)
+      .map(([name, v]) => ({
+        name,
+        coins: Number(v?.coins || 0),
+        avatarUrl: v?.avatarUrl || ''
+      }))
+      .filter((d) => d.coins > 0)
+      .sort((a, b) => b.coins - a.coins || a.name.localeCompare(b.name))
+      .slice(0, limit);
   }
 
   getTelemetry() {
     const s = this.state;
+    const topDonors = this.getTopDonors(5);
     return {
       running: s.running,
       autoLive: s.autoLive,
@@ -652,7 +658,8 @@ export class TetBanhChungGame {
       viewers: s.viewers,
       totalCoins: s.totalCoins,
       kills: s.kills,
-      topDonor: this.getTopDonorText()
+      topDonor: topDonors[0] ? `${topDonors[0].name} (${topDonors[0].coins} Xu)` : 'Chưa có',
+      topDonors
     };
   }
 

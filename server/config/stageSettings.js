@@ -37,11 +37,15 @@ export const DEFAULT_STAGE_SETTINGS = {
   showGiftToasts: true,
   showAiCaption: true,
   showSpotlight: true,
+  showLeaderboard: true,
+  showGiftLegend: true,
   layout: {
     hud: { x: 0, y: 0, scale: 100 },
     caption: { x: 0, y: 0, scale: 100 },
     toast: { x: 0, y: 0, scale: 100 },
-    chat: { x: 0, y: 0, scale: 100 }
+    chat: { x: 0, y: 0, scale: 100 },
+    leaderboard: { x: 0, y: 0, scale: 100 },
+    legend: { x: 0, y: 0, scale: 100 }
   }
 };
 
@@ -79,6 +83,8 @@ function normalizeSettings(raw, base = DEFAULT_STAGE_SETTINGS) {
   if (typeof raw.showGiftToasts === 'boolean') next.showGiftToasts = raw.showGiftToasts;
   if (typeof raw.showAiCaption === 'boolean') next.showAiCaption = raw.showAiCaption;
   if (typeof raw.showSpotlight === 'boolean') next.showSpotlight = raw.showSpotlight;
+  if (typeof raw.showLeaderboard === 'boolean') next.showLeaderboard = raw.showLeaderboard;
+  if (typeof raw.showGiftLegend === 'boolean') next.showGiftLegend = raw.showGiftLegend;
 
   if (raw.layout && typeof raw.layout === 'object') {
     for (const key of Object.keys(DEFAULT_STAGE_SETTINGS.layout)) {

@@ -82,6 +82,70 @@ canvas {
   border: 1px solid rgba(245, 194, 107, 0.22);
 }
 
+.lb-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 5px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 9.5px;
+  line-height: 1.15;
+}
+
+.lb-row.is-empty {
+  opacity: 0.48;
+}
+
+.lb-rank {
+  width: 14px;
+  height: 14px;
+  border-radius: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 8.5px;
+  font-weight: 800;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.1);
+  color: #e4e4e7;
+}
+
+.lb-rank-1 {
+  background: linear-gradient(135deg, #fde047, #d97706);
+  color: #1c0f06;
+  box-shadow: 0 0 8px rgba(250, 204, 21, 0.45);
+}
+
+.lb-rank-2 {
+  background: linear-gradient(135deg, #e2e8f0, #94a3b8);
+  color: #0f172a;
+}
+
+.lb-rank-3 {
+  background: linear-gradient(135deg, #fdba74, #b45309);
+  color: #1c0f06;
+}
+
+.gift-card {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3.5px 4.5px;
+  border-radius: 9px;
+  min-width: 0;
+}
+
+.gift-card-guard {
+  background: linear-gradient(145deg, rgba(16, 48, 34, 0.56), rgba(14, 16, 22, 0.72));
+  border: 1px solid rgba(52, 211, 153, 0.28);
+}
+
+.gift-card-chaos {
+  background: linear-gradient(145deg, rgba(64, 16, 28, 0.58), rgba(14, 16, 22, 0.72));
+  border: 1px solid rgba(251, 113, 133, 0.32);
+}
+
 .chat-fade-mask {
   mask-image: linear-gradient(to top, rgba(0, 0, 0, 1) 72%, rgba(0, 0, 0, 0) 100%);
   -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 1) 72%, rgba(0, 0, 0, 0) 100%);

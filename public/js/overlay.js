@@ -1,7 +1,7 @@
-import { pickAvatarColor, resolveSafeAvatarSrc } from './avatarCache.js?v=5';
-import { SoundFXController } from './soundFx.js?v=5';
-import { AIVoiceController } from './aiVoice.js?v=5';
-import { TetBanhChungGame } from './gameEngine.js?v=5';
+import { pickAvatarColor, resolveSafeAvatarSrc } from './avatarCache.js?v=6';
+import { SoundFXController } from './soundFx.js?v=6';
+import { AIVoiceController } from './aiVoice.js?v=6';
+import { TetBanhChungGame } from './gameEngine.js?v=6';
 
 const params = new URLSearchParams(window.location.search);
 const isPreview = params.get('preview') === '1';
@@ -22,6 +22,11 @@ const stageContainer = document.getElementById('stageContainer');
 const canvas = document.getElementById('gameCanvas');
 const vignetteLayer = document.getElementById('vignetteLayer');
 const hudTopBar = document.getElementById('hudTopBar');
+const leaderboardBox = document.getElementById('leaderboardBox');
+const leaderboardList = document.getElementById('leaderboardList');
+const leaderboardTotalCoins = document.getElementById('leaderboardTotalCoins');
+const giftLegendBox = document.getElementById('giftLegendBox');
+const giftLegendGrid = document.getElementById('giftLegendGrid');
 const aiCaptionBox = document.getElementById('aiCaptionBox');
 const aiCaptionText = document.getElementById('aiCaptionText');
 const aiEngineTag = document.getElementById('aiEngineTag');
@@ -32,6 +37,7 @@ const autoRestartNote = document.getElementById('autoRestartNote');
 
 let autoRestartTimer = null;
 let autoRestartCountdown = null;
+let lastLeaderboardKey = '';
 
 // Live stage settings synced from backend
 let currentSettings = {
@@ -39,18 +45,105 @@ let currentSettings = {
   showComments: showChatQuery,
   showGiftToasts: true,
   showAiCaption: true,
+  showLeaderboard: true,
+  showGiftLegend: true,
   autoRestart: true,
   layout: {
     hud: { x: 0, y: 0, scale: 100 },
     caption: { x: 0, y: 0, scale: 100 },
     toast: { x: 0, y: 0, scale: 100 },
-    chat: { x: 0, y: 0, scale: 100 }
+    chat: { x: 0, y: 0, scale: 100 },
+    leaderboard: { x: 0, y: 0, scale: 100 },
+    legend: { x: 0, y: 0, scale: 100 }
   }
 };
 
 if (safeTopPct > 0) {
   hudTopBar.style.paddingTop = `${safeTopPct}%`;
-  aiCaptionBox.style.top = `calc(${safeTopPct}% + 136px)`;
+  if (leaderboardBox) leaderboardBox.style.top = `calc(${safeTopPct}% + 94px)`;
+  aiCaptionBox.style.top = `calc(${safeTopPct}% + 94px)`;
+}
+
+const GIFT_LEGEND_ITEMS = [
+  { action: 'like', effect: 'Tiếp Củi', icon: '🔥', side: 'guard', defaultGift: 'Thả Tim', defaultCoins: 0 },
+  { action: 'firecracker', effect: 'Pháo Đỏ', icon: '🧨', side: 'guard', defaultGift: 'Rose', defaultCoins: 1 },
+  { action: 'lion', effect: 'Múa Lân', img: '/assets/summon-lion.webp?v=5', side: 'guard', defaultGift: 'Doughnut', defaultCoins: 10 },
+  { action: 'carp', effect: 'Cá Chép', img: '/assets/summon-carp.webp?v=5', side: 'guard', defaultGift: 'Money Gun', defaultCoins: 99 },
+  { action: 'fireworks', effect: 'Giao Thừa', icon: '🎆', side: 'guard', defaultGift: 'Galaxy', defaultCoins: 500 },
+  { action: 'auntie', effect: 'Hàng Xóm', img: '/assets/boss-auntie.webp?v=5', side: 'chaos', defaultGift: 'Rosa', defaultCoins: 15 },
+  { action: 'boss_kpi', effect: 'Sếp KPI', img: '/assets/boss-kpi.webp?v=5', side: 'chaos', defaultGift: 'Sunglasses', defaultCoins: 30 },
+  { action: 'mecha_nian', effect: 'Quái Niên', img: '/assets/boss-mecha-nian.webp?v=5', side: 'chaos', defaultGift: 'Bear', defaultCoins: 99 }
+];
+
+function formatGiftTrigger(str) {
+  return String(str || '')
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
+}
+
+function renderGiftLegend(config = null) {
+  if (!giftLegendGrid) return;
+  const rules = config?.gifts || {};
+  giftLegendGrid.innerHTML = GIFT_LEGEND_ITEMS.map((item) => {
+    const rule = rules[item.action];
+    const coins = Number.isFinite(Number(rule?.minDiamonds)) ? Number(rule.minDiamonds) : item.defaultCoins;
+    const rawGiftName = Array.isArray(rule?.names) && rule.names.length > 0 ? rule.names[0] : item.defaultGift;
+    const giftName = item.action === 'like' ? 'Thả Tim' : formatGiftTrigger(rawGiftName);
+    const coinLabel = coins <= 0 ? 'Free' : `${coins} Xu`;
+    const cardCls = item.side === 'chaos' ? 'gift-card-chaos' : 'gift-card-guard';
+    const coinCls = item.side === 'chaos' ? 'text-rose-300' : 'text-amber-300';
+    const mediaHtml = item.img
+      ? `<img src="${item.img}" alt="${escapeHtml(item.effect)}" class="w-5 h-5 object-contain flex-shrink-0">`
+      : `<span class="w-5 h-5 flex items-center justify-center text-sm leading-none flex-shrink-0">${item.icon}</span>`;
+
+    return `
+      <div class="gift-card ${cardCls}">
+        ${mediaHtml}
+        <div class="min-w-0 flex-1 leading-tight">
+          <div class="text-[8.5px] font-bold text-white truncate">${escapeHtml(item.effect)}</div>
+          <div class="text-[7.5px] text-zinc-300 truncate">${escapeHtml(giftName)}</div>
+          <div class="text-[7.5px] font-mono font-bold ${coinCls} truncate">${escapeHtml(coinLabel)}</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderLeaderboard(topDonors = [], totalCoins = 0) {
+  if (!leaderboardList || !leaderboardTotalCoins) return;
+  const key = `${totalCoins}|${topDonors.map((d) => `${d.name}:${d.coins}:${d.avatarUrl || ''}`).join(',')}`;
+  if (key === lastLeaderboardKey) return;
+  lastLeaderboardKey = key;
+
+  leaderboardTotalCoins.textContent = `${Number(totalCoins || 0).toLocaleString('vi-VN')} Xu`;
+
+  const rows = [];
+  for (let i = 0; i < 5; i++) {
+    const d = topDonors[i];
+    const rankNum = i + 1;
+    const rankCls = rankNum <= 3 ? `lb-rank-${rankNum}` : '';
+    if (d) {
+      rows.push(`
+        <li class="lb-row">
+          <span class="lb-rank ${rankCls}">${rankNum}</span>
+          ${renderAvatarBadge(d.name, d.avatarUrl, 'w-4 h-4', 'text-[7.5px]')}
+          <span class="text-white/95 font-semibold truncate flex-1 min-w-0">${escapeHtml(d.name)}</span>
+          <span class="font-mono font-bold text-amber-300 text-[9px] flex-shrink-0">${Number(d.coins).toLocaleString('vi-VN')}</span>
+        </li>
+      `);
+    } else {
+      rows.push(`
+        <li class="lb-row is-empty">
+          <span class="lb-rank ${rankCls}">${rankNum}</span>
+          <span class="text-zinc-400 truncate flex-1 min-w-0">Chưa có</span>
+          <span class="font-mono text-zinc-500 text-[9px] flex-shrink-0">—</span>
+        </li>
+      `);
+    }
+  }
+  leaderboardList.innerHTML = rows.join('');
 }
 
 function escapeHtml(str) {
@@ -110,6 +203,16 @@ function applyStageSettings(raw) {
     liveChatFeed.innerHTML = '';
   }
 
+  const showLegend = currentSettings.showGiftLegend !== false;
+  if (leaderboardBox) {
+    leaderboardBox.classList.toggle('hidden', currentSettings.showLeaderboard === false);
+  }
+  if (giftLegendBox) {
+    giftLegendBox.classList.toggle('hidden', !showLegend);
+  }
+  giftToastContainer.style.bottom = showLegend ? '122px' : '24px';
+  liveChatFeed.style.bottom = showLegend ? '122px' : '24px';
+
   giftToastContainer.classList.toggle('hidden', currentSettings.showGiftToasts === false);
 
   if (currentSettings.showAiCaption === false) {
@@ -125,9 +228,11 @@ function applyStageSettings(raw) {
 
   const layout = currentSettings.layout || {};
   applyBoxTransform(hudTopBar, layout.hud, 'top center');
-  applyBoxTransform(aiCaptionBox, layout.caption, 'top center');
+  applyBoxTransform(leaderboardBox, layout.leaderboard, 'top left');
+  applyBoxTransform(aiCaptionBox, layout.caption, 'top right');
   applyBoxTransform(giftToastContainer, layout.toast, 'bottom left');
   applyBoxTransform(liveChatFeed, layout.chat, 'bottom left');
+  applyBoxTransform(giftLegendBox, layout.legend, 'bottom center');
 }
 
 function addLiveChat({ user, avatarUrl = '', text, isHost = false }) {
@@ -195,7 +300,7 @@ function updateHUD(t) {
   const m = Math.floor(t.timeLeft / 60);
   const s = Math.floor(t.timeLeft % 60);
   document.getElementById('timerDisplay').textContent = `0${m}:${s < 10 ? '0' : ''}${s}`;
-  document.getElementById('mvpName').textContent = t.topDonor;
+  renderLeaderboard(t.topDonors || [], t.totalCoins || 0);
   document.getElementById('potShieldBadge').classList.toggle('hidden', t.potShieldTimer <= 0);
   document.getElementById('freezeAlert').classList.toggle('hidden', t.freezeTimer <= 0);
 }
@@ -284,6 +389,8 @@ canvas.addEventListener('pointerdown', () => {
   if (game.state.running) game.triggerAction('like', { user: 'Chủ Phòng', source: 'manual' });
 });
 
+renderGiftLegend();
+renderLeaderboard([], 0);
 game.start();
 applyStageSettings(currentSettings);
 
@@ -294,11 +401,19 @@ fetch('/api/settings')
   })
   .catch(() => {});
 
+fetch('/api/gift-map')
+  .then((r) => (r.ok ? r.json() : null))
+  .then((data) => {
+    if (data?.config) renderGiftLegend(data.config);
+  })
+  .catch(() => {});
+
 // Socket.IO connection to Node backend
 const socket = typeof window.io === 'function' ? window.io() : null;
 
 if (socket) {
   socket.on('stage:settings', applyStageSettings);
+  socket.on('gift:config', renderGiftLegend);
 
   socket.on('game:action', (evt) => {
     if (!evt?.action) return;
