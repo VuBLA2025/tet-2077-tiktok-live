@@ -1,4 +1,4 @@
-import { drawCircularAvatar, loadAvatar } from './avatarCache.js';
+import { drawCircularAvatar, loadAvatar } from './avatarCache.js?v=3';
 
 export const LOGICAL_W = 384;
 export const LOGICAL_H = 682;
