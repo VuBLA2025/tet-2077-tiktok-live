@@ -80,7 +80,13 @@ app.get('/preview', (req, res) => {
   res.sendFile(path.join(PUBLIC_DIR, 'preview.html'));
 });
 
-app.use(express.static(PUBLIC_DIR));
+app.use(
+  express.static(PUBLIC_DIR, {
+    setHeaders(res) {
+      res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+    }
+  })
+);
 
 // API routes
 app.get('/api/health', (_req, res) => {
