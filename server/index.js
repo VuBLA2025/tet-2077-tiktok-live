@@ -6,6 +6,13 @@ import express from 'express';
 import cors from 'cors';
 import { Server as SocketIOServer } from 'socket.io';
 import { ACTION_META, getGiftConfig, updateGiftConfig } from './config/giftMap.js';
+import {
+  DEFAULT_STAGE_SETTINGS,
+  getStageSettings,
+  resetLayoutSettings,
+  resetStageSettings,
+  updateStageSettings
+} from './config/stageSettings.js';
 import { avatarProxyHandler } from './services/avatarProxy.js';
 import { getTtsConfigInfo, synthesizeSpeech } from './services/ttsService.js';
 import { TikTokService } from './services/tiktokService.js';
@@ -25,27 +32,55 @@ const io = new SocketIOServer(server, {
 
 app.use(cors());
 app.use(express.json({ limit: '128kb' }));
-app.use(express.static(PUBLIC_DIR));
 
 const tiktokService = new TikTokService(io);
 let latestTelemetry = null;
 
-// Clean HTML entry routes
-app.get('/', (_req, res) => {
-  res.redirect('/dashboard');
+// Recent HTTP page visits ring buffer (max 80 entries)
+const recentVisits = [];
+function recordVisit(req) {
+  const ip =
+    String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.ip || 'unknown')
+      .split(',')[0]
+      .trim();
+  const ua = String(req.headers['user-agent'] || '').slice(0, 120);
+  recentVisits.unshift({
+    time: new Date().toISOString(),
+    ip,
+    path: req.originalUrl || req.path,
+    ua
+  });
+  while (recentVisits.length > 80) recentVisits.pop();
+}
+
+// Page routes (serve control panel at / and /dashboard; live stage at /overlay or /?mode=live)
+app.get('/', (req, res) => {
+  recordVisit(req);
+  if (req.query?.mode === 'live') {
+    const qs = new URLSearchParams(req.query);
+    qs.delete('mode');
+    const suffix = qs.toString();
+    return res.redirect(`/overlay${suffix ? `?${suffix}` : ''}`);
+  }
+  return res.sendFile(path.join(PUBLIC_DIR, 'dashboard.html'));
 });
 
-app.get('/dashboard', (_req, res) => {
+app.get('/dashboard', (req, res) => {
+  recordVisit(req);
   res.sendFile(path.join(PUBLIC_DIR, 'dashboard.html'));
 });
 
-app.get('/overlay', (_req, res) => {
+app.get('/overlay', (req, res) => {
+  recordVisit(req);
   res.sendFile(path.join(PUBLIC_DIR, 'overlay.html'));
 });
 
-app.get('/preview', (_req, res) => {
+app.get('/preview', (req, res) => {
+  recordVisit(req);
   res.sendFile(path.join(PUBLIC_DIR, 'preview.html'));
 });
+
+app.use(express.static(PUBLIC_DIR));
 
 // API routes
 app.get('/api/health', (_req, res) => {
@@ -55,6 +90,32 @@ app.get('/api/health', (_req, res) => {
     tts: getTtsConfigInfo(),
     tiktok: tiktokService.getStatus()
   });
+});
+
+app.get('/api/visits', (_req, res) => {
+  res.json({ ok: true, visits: recentVisits });
+});
+
+app.get('/api/settings', (_req, res) => {
+  res.json({
+    ok: true,
+    settings: getStageSettings(),
+    defaults: DEFAULT_STAGE_SETTINGS
+  });
+});
+
+app.put('/api/settings', (req, res) => {
+  const updated = updateStageSettings(req.body || {});
+  io.emit('stage:settings', updated);
+  res.json({ ok: true, settings: updated });
+});
+
+app.post('/api/settings/reset', (req, res) => {
+  const { scope, key } = req.body || {};
+  const updated =
+    scope === 'layout' ? resetLayoutSettings(key || null) : resetStageSettings();
+  io.emit('stage:settings', updated);
+  res.json({ ok: true, settings: updated });
 });
 
 app.get('/api/avatar', avatarProxyHandler);
@@ -96,13 +157,16 @@ app.put('/api/gift-map', (req, res) => {
 io.on('connection', (socket) => {
   socket.emit('tiktok:status', tiktokService.getStatus());
   socket.emit('gift:config', getGiftConfig());
+  socket.emit('stage:settings', getStageSettings());
   if (latestTelemetry) {
     socket.emit('game:state_sync', latestTelemetry);
   }
 
   socket.on('tiktok:connect', async (payload = {}, ack) => {
     try {
-      const status = await tiktokService.connect(payload.username);
+      const status = await tiktokService.connect(payload.username, {
+        sessionId: payload.sessionId || ''
+      });
       if (typeof ack === 'function') ack({ ok: true, status });
     } catch (err) {
       if (typeof ack === 'function') {
@@ -114,6 +178,11 @@ io.on('connection', (socket) => {
   socket.on('tiktok:disconnect', async (ack) => {
     const status = await tiktokService.disconnect();
     if (typeof ack === 'function') ack({ ok: true, status });
+  });
+
+  socket.on('director:settings', (patch = {}) => {
+    const updated = updateStageSettings(patch);
+    io.emit('stage:settings', updated);
   });
 
   socket.on('director:action', (payload = {}) => {
@@ -158,7 +227,7 @@ io.on('connection', (socket) => {
 
 server.listen(PORT, () => {
   console.log(`[tet-2077] Server đang chạy tại http://localhost:${PORT}`);
-  console.log(`[tet-2077] Bảng Đạo Diễn: http://localhost:${PORT}/dashboard`);
+  console.log(`[tet-2077] Bảng Đạo Diễn: http://localhost:${PORT}/`);
   console.log(`[tet-2077] OBS Overlay (1080x1920): http://localhost:${PORT}/overlay`);
   console.log(`[tet-2077] Mobile Preview: http://localhost:${PORT}/preview`);
 

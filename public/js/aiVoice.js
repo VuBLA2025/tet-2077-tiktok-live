@@ -47,6 +47,7 @@ export class AIVoiceController {
     this.enabled = false;
     this.muted = Boolean(muted);
     this.voiceName = 'Fenrir';
+    this.volume = 0.95;
     this.queue = [];
     this.isProcessing = false;
     this.currentAudio = null;
@@ -54,6 +55,15 @@ export class AIVoiceController {
     this.onCaptionShow = onCaptionShow;
     this.onCaptionHide = onCaptionHide;
     this.onStatusChange = onStatusChange;
+  }
+
+  setVolume(pct) {
+    const num = Number(pct);
+    if (!Number.isFinite(num)) return;
+    this.volume = Math.max(0, Math.min(1, num / 100));
+    if (this.currentAudio) {
+      this.currentAudio.volume = this.volume;
+    }
   }
 
   setMuted(muted) {
@@ -200,7 +210,7 @@ export class AIVoiceController {
     return new Promise((resolve) => {
       const audio = new Audio(url);
       this.currentAudio = audio;
-      audio.volume = 0.95;
+      audio.volume = this.volume;
       const done = () => {
         if (this.currentAudio === audio) this.currentAudio = null;
         resolve();
@@ -222,6 +232,7 @@ export class AIVoiceController {
         const utter = new SpeechSynthesisUtterance(text);
         utter.lang = 'vi-VN';
         utter.rate = 1.08;
+        utter.volume = this.volume;
         const voices = window.speechSynthesis.getVoices();
         const viVoice = voices.find((v) => v.lang.toLowerCase().includes('vi'));
         if (viVoice) utter.voice = viVoice;

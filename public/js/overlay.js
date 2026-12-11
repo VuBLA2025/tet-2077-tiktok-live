@@ -6,9 +6,12 @@ import { TetBanhChungGame } from './gameEngine.js';
 const params = new URLSearchParams(window.location.search);
 const isPreview = params.get('preview') === '1';
 const isMuted = params.get('muted') === '1';
-const isTransparent = params.get('transparent') === '1';
-const showChat = params.get('chat') === '1';
-const startAuto = params.get('auto') === '1';
+const hasTransparentParam = params.has('transparent');
+const isTransparentQuery = params.get('transparent') === '1';
+const hasChatParam = params.has('chat');
+const showChatQuery = params.get('chat') === '1';
+const hasAutoParam = params.has('auto');
+const startAutoQuery = params.get('auto') === '1';
 const safeTopPct = Math.max(0, Math.min(35, Number(params.get('safeTop') || 0)));
 
 const stageContainer = document.getElementById('stageContainer');
@@ -26,17 +29,24 @@ const autoRestartNote = document.getElementById('autoRestartNote');
 let autoRestartTimer = null;
 let autoRestartCountdown = null;
 
+// Live stage settings synced from backend
+let currentSettings = {
+  transparentBg: isTransparentQuery,
+  showComments: showChatQuery,
+  showGiftToasts: true,
+  showAiCaption: true,
+  autoRestart: true,
+  layout: {
+    hud: { x: 0, y: 0, scale: 100 },
+    caption: { x: 0, y: 0, scale: 100 },
+    toast: { x: 0, y: 0, scale: 100 },
+    chat: { x: 0, y: 0, scale: 100 }
+  }
+};
+
 if (safeTopPct > 0) {
   hudTopBar.style.paddingTop = `${safeTopPct}%`;
   aiCaptionBox.style.top = `calc(${safeTopPct}% + 136px)`;
-}
-
-if (isTransparent) {
-  vignetteLayer.classList.add('hidden');
-}
-
-if (showChat) {
-  liveChatFeed.classList.remove('hidden');
 }
 
 function escapeHtml(str) {
@@ -66,21 +76,81 @@ function renderAvatarBadge(user, avatarUrl, sizeClass = 'w-7 h-7', textClass = '
   `;
 }
 
+function applyBoxTransform(el, box, origin) {
+  if (!el || !box) return;
+  const x = Number(box.x || 0);
+  const y = Number(box.y || 0);
+  const s = Math.max(0.5, Math.min(1.5, Number(box.scale || 100) / 100));
+  el.style.transformOrigin = origin;
+  el.style.transform = `translate(${x}%, ${y}%) scale(${s})`;
+}
+
+function applyStageSettings(raw) {
+  if (!raw || typeof raw !== 'object') return;
+  currentSettings = { ...currentSettings, ...raw };
+
+  const effectiveTransparent = hasTransparentParam ? isTransparentQuery : Boolean(currentSettings.transparentBg);
+  const effectiveShowComments = hasChatParam ? showChatQuery : Boolean(currentSettings.showComments);
+  const effectiveAuto = hasAutoParam ? startAutoQuery : Boolean(currentSettings.autoLive);
+
+  game.applySettings({
+    ...currentSettings,
+    transparentBg: effectiveTransparent,
+    autoLive: effectiveAuto
+  });
+
+  vignetteLayer.classList.toggle('hidden', effectiveTransparent);
+  liveChatFeed.classList.toggle('hidden', !effectiveShowComments);
+  if (!effectiveShowComments) {
+    liveChatFeed.innerHTML = '';
+  }
+
+  giftToastContainer.classList.toggle('hidden', currentSettings.showGiftToasts === false);
+
+  if (currentSettings.showAiCaption === false) {
+    aiCaptionBox.classList.add('hidden');
+  }
+
+  if (typeof raw.sfxEnabled === 'boolean') soundFx.setEnabled(raw.sfxEnabled);
+  if (raw.sfxVolume !== undefined) soundFx.setVolume(raw.sfxVolume);
+
+  if (typeof raw.aiVoiceEnabled === 'boolean') aiVoice.setEnabled(raw.aiVoiceEnabled, false);
+  if (raw.voiceName) aiVoice.setVoice(raw.voiceName);
+  if (raw.voiceVolume !== undefined) aiVoice.setVolume(raw.voiceVolume);
+
+  const layout = currentSettings.layout || {};
+  applyBoxTransform(hudTopBar, layout.hud, 'top center');
+  applyBoxTransform(aiCaptionBox, layout.caption, 'top center');
+  applyBoxTransform(giftToastContainer, layout.toast, 'bottom left');
+  applyBoxTransform(liveChatFeed, layout.chat, 'bottom left');
+}
+
 function addLiveChat({ user, avatarUrl = '', text, isHost = false }) {
-  if (!showChat) return;
+  const effectiveShowComments = hasChatParam ? showChatQuery : Boolean(currentSettings.showComments);
+  if (!effectiveShowComments) return;
+
   const div = document.createElement('div');
   const lv = 8 + (String(user).length * 7) % 35;
-  div.className = 'chat-line bg-black/45 backdrop-blur-sm px-2.5 py-1 rounded-2xl text-[11px] leading-snug max-w-full break-words inline-flex items-center gap-1.5 self-start';
+  div.className = 'chat-line bg-black/45 backdrop-blur-sm px-2.5 py-1 rounded-2xl text-[11px] leading-snug max-w-full break-words inline-flex items-center gap-1.5 self-start transition-opacity duration-300';
   const avatarHtml = renderAvatarBadge(user, avatarUrl, 'w-5 h-5', 'text-[9px]');
   const badgeHtml = isHost
     ? '<span class="inline-block px-1.5 py-0.2 rounded bg-[#fe2c55] text-[9px] font-bold text-white flex-shrink-0">CHỦ PHÒNG</span>'
     : `<span class="inline-block px-1 py-0.2 rounded bg-amber-500/30 border border-amber-400/40 text-[8.5px] font-bold text-amber-200 flex-shrink-0">Lv.${lv}</span>`;
   div.innerHTML = `${avatarHtml}${badgeHtml}<span class="font-semibold text-amber-200/95">${escapeHtml(user)}</span><span class="text-white/95">${escapeHtml(text)}</span>`;
   liveChatFeed.appendChild(div);
-  while (liveChatFeed.children.length > 5) liveChatFeed.removeChild(liveChatFeed.firstChild);
+
+  // Keep comments minimal (max 2 visible lines) and auto-fade after 4.5s
+  while (liveChatFeed.children.length > 2) liveChatFeed.removeChild(liveChatFeed.firstChild);
+  setTimeout(() => {
+    div.style.opacity = '0';
+    setTimeout(() => {
+      if (div.parentNode) div.parentNode.removeChild(div);
+    }, 320);
+  }, 4500);
 }
 
 function showGiftToast({ user, avatarUrl = '', giftName, subText, accent = 'amber' }) {
+  if (currentSettings.showGiftToasts === false) return;
   const el = document.createElement('div');
   let ring = 'border-amber-400/50 from-amber-950/85 to-black/75';
   let badgeText = 'text-amber-300';
@@ -153,18 +223,20 @@ function showEndModal({ victory, fortune, kills, totalCoins }) {
 
   if (!endModal.open) endModal.showModal();
 
-  let secLeft = 8;
-  autoRestartNote.textContent = `Tự động nấu mẻ mới sau ${secLeft}s...`;
-  autoRestartCountdown = setInterval(() => {
-    secLeft -= 1;
-    if (secLeft > 0) {
-      autoRestartNote.textContent = `Tự động nấu mẻ mới sau ${secLeft}s...`;
-    }
-  }, 1000);
+  if (currentSettings.autoRestart !== false) {
+    let secLeft = 8;
+    autoRestartNote.textContent = `Tự động nấu mẻ mới sau ${secLeft}s...`;
+    autoRestartCountdown = setInterval(() => {
+      secLeft -= 1;
+      if (secLeft > 0) {
+        autoRestartNote.textContent = `Tự động nấu mẻ mới sau ${secLeft}s...`;
+      }
+    }, 1000);
 
-  autoRestartTimer = setTimeout(() => {
-    handleRestart();
-  }, 8000);
+    autoRestartTimer = setTimeout(() => {
+      handleRestart();
+    }, 8000);
+  }
 }
 
 const soundFx = new SoundFXController();
@@ -173,6 +245,7 @@ soundFx.setMuted(isMuted);
 const aiVoice = new AIVoiceController({
   muted: isMuted,
   onCaptionShow(text, tag) {
+    if (currentSettings.showAiCaption === false) return;
     aiCaptionText.textContent = text;
     aiEngineTag.textContent = tag;
     aiCaptionBox.classList.remove('hidden');
@@ -187,8 +260,8 @@ const game = new TetBanhChungGame({
   stageContainer,
   soundFx,
   aiVoice,
-  autoLive: startAuto,
-  transparentBg: isTransparent,
+  autoLive: startAutoQuery,
+  transparentBg: isTransparentQuery,
   onHudUpdate: updateHUD,
   onGiftToast: showGiftToast,
   onLiveChat: addLiveChat,
@@ -207,11 +280,21 @@ canvas.addEventListener('pointerdown', () => {
 });
 
 game.start();
+applyStageSettings(currentSettings);
+
+fetch('/api/settings')
+  .then((r) => (r.ok ? r.json() : null))
+  .then((data) => {
+    if (data?.settings) applyStageSettings(data.settings);
+  })
+  .catch(() => {});
 
 // Socket.IO connection to Node backend
 const socket = typeof window.io === 'function' ? window.io() : null;
 
 if (socket) {
+  socket.on('stage:settings', applyStageSettings);
+
   socket.on('game:action', (evt) => {
     if (!evt?.action) return;
     game.triggerAction(evt.action, {

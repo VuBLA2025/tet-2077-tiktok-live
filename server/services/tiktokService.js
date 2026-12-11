@@ -65,7 +65,7 @@ export class TikTokService {
     return false;
   }
 
-  async connect(rawUsername) {
+  async connect(rawUsername, { sessionId: customSessionId = '' } = {}) {
     const cleanUsername = String(rawUsername || '').trim().replace(/^@+/, '');
     if (!cleanUsername) {
       throw new Error('Vui lòng nhập TikTok @username hợp lệ.');
@@ -83,7 +83,7 @@ export class TikTokService {
     };
     this.emitStatus();
 
-    const sessionId = String(process.env.TIKTOK_SESSION_ID || '').trim();
+    const sessionId = String(customSessionId || process.env.TIKTOK_SESSION_ID || '').trim();
     const options = {
       processInitialData: false,
       enableExtendedGiftInfo: true,

@@ -3,354 +3,348 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>TẾT 2077 • Bảng Đạo Diễn TikTok Live Studio</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <title>Tết 2077: Canh Nồi Bánh Chưng — TikTok LIVE Studio</title>
   <script src="/socket.io/socket.io.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;1,500&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/studio.css">
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/control-panel.css">
 </head>
-<body class="studio-body min-h-screen flex flex-col items-center p-3 sm:p-5">
+<body>
+  <div id="toastRegion" role="region" aria-label="Thông báo" aria-live="polite" class="toast-region"></div>
 
-  <!-- ACCESSIBLE STATUS TOAST REGION -->
-  <div id="toastRegion" role="region" aria-label="Thông báo hệ thống" aria-live="polite" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+  <main class="wrap">
+    <header class="page-header">
+      <div class="kicker">TIKTOK LIVE STUDIO</div>
+      <h1 class="page-title">Tết 2077: Canh Nồi Bánh Chưng — Phòng điều khiển live</h1>
+      <p class="page-subtitle">
+        Kết nối phòng live TikTok thật, kích hoạt quà/Boss, chỉnh giọng đọc AI &amp; vị trí các bảng trên màn hình phát dọc 9:16 theo thời gian thực.
+      </p>
+    </header>
 
-  <!-- TOP STUDIO BAR: TIKTOK CONNECTION & OBS LINKS -->
-  <header class="w-full max-w-6xl bg-[#14161c]/95 border border-white/10 rounded-2xl p-3.5 mb-4 shadow-xl flex flex-col gap-3">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-3">
-        <div id="liveBadge" class="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-zinc-700 text-white text-[11px] font-bold tracking-wide">
-          <span id="liveDot" class="w-1.5 h-1.5 rounded-full bg-zinc-300"></span>
-          <span id="liveBadgeText">CHƯA KẾT NỐI</span>
-        </div>
-        <div>
-          <h1 class="text-sm sm:text-base font-bold text-white tracking-tight">
-            Tết 2077: Bảng Đạo Diễn TikTok Live
-          </h1>
-          <p id="tiktokMetaLine" class="text-[11px] text-zinc-400">
-            Nhập @username đang livestream để nhận quà, thả tim & avatar thật từ TikTok
-          </p>
-        </div>
+    <!-- 1. KẾT NỐI TIKTOK LIVE -->
+    <section class="card">
+      <div class="card-head">
+        <h2 class="card-title">Kết nối TikTok LIVE</h2>
+        <span id="liveStatusPill" class="status-pill">Chưa kết nối</span>
       </div>
 
-      <!-- TikTok Username Form -->
-      <form id="connectForm" class="flex flex-wrap items-center gap-2 flex-1 sm:flex-initial justify-end">
-        <label for="tiktokUsernameInput" class="sr-only">TikTok Username</label>
-        <div class="relative flex-1 sm:w-56">
-          <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-zinc-400">@</span>
-          <input
-            id="tiktokUsernameInput"
-            type="text"
-            placeholder="username_tiktok"
-            autocomplete="off"
-            class="w-full bg-[#0d0f14] border border-white/15 focus:border-[#fe2c55] rounded-xl pl-7 pr-3 py-1.5 text-xs font-semibold text-white outline-none"
-          >
+      <form id="connectForm">
+        <div class="grid2">
+          <div class="field">
+            <label for="tiktokUsernameInput">Username TikTok</label>
+            <input id="tiktokUsernameInput" type="text" placeholder="ví dụ: wanghan00" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="tiktokSessionInput">Session ID (tuỳ chọn — giúp kết nối ổn định hơn)</label>
+            <input id="tiktokSessionInput" type="password" placeholder="Dán sessionid nếu cần (hoặc để trống)" autocomplete="off">
+          </div>
         </div>
-        <button id="btnConnectTiktok" type="submit" class="studio-btn px-3.5 py-1.5 rounded-xl bg-[#fe2c55] hover:bg-[#e8254c] text-xs font-bold text-white shadow">
-          Kết Nối Live
-        </button>
-        <button id="btnDisconnectTiktok" type="button" class="hidden studio-btn px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-semibold text-zinc-200">
-          Ngắt Kết Nối
-        </button>
+
+        <div class="row-actions">
+          <button id="btnConnectTiktok" type="submit" class="btn-primary">Kết nối LIVE</button>
+          <button id="btnDisconnectTiktok" type="button" class="btn-sand" disabled>Ngắt</button>
+          <a href="/overlay" target="_blank" rel="noopener" class="btn-link btn-gold">
+            Mở màn hình phát dọc 9:16
+          </a>
+          <a href="/preview" target="_blank" rel="noopener" class="btn-link btn-sand">
+            Xem khung điện thoại
+          </a>
+          <button type="button" data-copy-path="/overlay" class="btn-sand btn-sm">Copy link OBS</button>
+          <button type="button" data-copy-path="/overlay?transparent=1" class="btn-sand btn-sm">Copy OBS trong suốt</button>
+        </div>
       </form>
-    </div>
 
-    <!-- OBS Quick URLs + Stream Metrics -->
-    <div class="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-white/10 text-[11px]">
-      <div class="flex flex-wrap items-center gap-1.5">
-        <span class="text-zinc-400 font-medium mr-1">OBS 1080×1920:</span>
-        <button type="button" data-copy-path="/overlay" class="studio-btn px-2.5 py-1 rounded-lg bg-[#0d0f14] border border-white/10 text-amber-200 font-mono text-[10.5px]">
-          Copy /overlay
-        </button>
-        <button type="button" data-copy-path="/overlay?transparent=1" class="studio-btn px-2.5 py-1 rounded-lg bg-[#0d0f14] border border-white/10 text-sky-300 font-mono text-[10.5px]">
-          Copy AR Trong Suốt
-        </button>
-        <button type="button" data-copy-path="/overlay?chat=1&safeTop=10" class="studio-btn px-2.5 py-1 rounded-lg bg-[#0d0f14] border border-white/10 text-emerald-300 font-mono text-[10.5px]">
-          Copy +Chat &amp; SafeTop
-        </button>
-        <a href="/overlay" target="_blank" rel="noopener" class="studio-btn px-2.5 py-1 rounded-lg bg-white/[0.06] border border-white/10 text-zinc-200 font-semibold">
-          Mở Tab Overlay ↗
-        </a>
-        <a href="/preview" target="_blank" rel="noopener" class="studio-btn px-2.5 py-1 rounded-lg bg-white/[0.06] border border-white/10 text-zinc-200 font-semibold">
-          Khung Điện Thoại ↗
-        </a>
-      </div>
-
-      <div class="flex items-center gap-2">
-        <span class="px-2.5 py-1 rounded-lg bg-[#0d0f14] border border-white/10 text-zinc-300 font-mono">
-          Mắt xem: <strong id="statViewers" class="text-white">0</strong>
-        </span>
-        <span class="px-2.5 py-1 rounded-lg bg-[#0d0f14] border border-white/10 text-zinc-300 font-mono">
-          Tim: <strong id="statLikes" class="text-rose-300">0</strong>
-        </span>
-        <button id="btnOpenGiftMap" type="button" command="show-modal" commandfor="giftMapDialog" class="studio-btn px-3 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-amber-200 font-semibold">
-          Cấu Hình Quà TikTok
-        </button>
-      </div>
-    </div>
-  </header>
-
-  <!-- MAIN WORKSPACE: LEFT PREVIEW + RIGHT DIRECTOR CONTROLS -->
-  <main class="w-full max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-
-    <!-- LEFT: LIVE WYSIWYG 9:16 PREVIEW & GLOBAL CONTROLS -->
-    <section class="lg:col-span-5 flex flex-col items-center gap-3">
-      <div class="phone-bezel">
-        <div class="tiktok-screen relative">
-          <iframe
-            id="previewFrame"
-            src="/overlay?preview=1&muted=1&chat=1"
-            title="Xem trước OBS Overlay 9:16"
-            class="w-full h-full border-0"
-          ></iframe>
+      <div class="grid3" style="margin-top: 14px;">
+        <div class="stat-box">
+          <div class="stat-k">Người xem</div>
+          <div id="statViewers" class="stat-v">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-k">Room ID</div>
+          <div id="statRoomId" class="stat-v">—</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-k">Tổng tim</div>
+          <div id="statLikes" class="stat-v">0</div>
         </div>
       </div>
 
-      <!-- Telemetry Mirror & Scene Switches -->
-      <div class="w-full max-w-[396px] bg-[#14161c] border border-white/10 rounded-2xl p-3 flex flex-col gap-2.5 shadow-xl">
-        <div class="flex items-center justify-between text-xs">
-          <span class="text-zinc-300 font-semibold">Trạng thái Nồi (OBS)</span>
-          <span id="syncTimer" class="font-mono font-bold text-amber-200">01:30 • 0% chín</span>
+      <div class="grid4" style="margin-top: 10px;">
+        <div class="stat-box">
+          <div class="stat-k">Độ bền nồi</div>
+          <div id="syncHp" class="stat-v" style="font-size:15px;">1000 HP</div>
         </div>
-        <div class="grid grid-cols-2 gap-2 text-[11px]">
-          <div class="bg-[#0d0f14] rounded-xl px-2.5 py-1.5 border border-white/10">
-            <span class="text-zinc-400">Độ bền:</span>
-            <strong id="syncHp" class="text-emerald-300 font-mono ml-1">1000 HP</strong>
-          </div>
-          <div class="bg-[#0d0f14] rounded-xl px-2.5 py-1.5 border border-white/10 truncate">
-            <span class="text-zinc-400">Top 1:</span>
-            <strong id="syncMvp" class="text-amber-200 ml-1">Chưa có</strong>
-          </div>
+        <div class="stat-box">
+          <div class="stat-k">Độ chín &amp; Thời gian</div>
+          <div id="syncTimer" class="stat-v" style="font-size:15px;">01:30 • 0%</div>
         </div>
-
-        <div class="grid grid-cols-2 gap-2">
-          <button id="btnAutoLive" type="button" class="studio-btn px-3 py-1.5 rounded-xl bg-[#181a21] border border-white/10 text-xs font-semibold text-zinc-300 flex items-center justify-center gap-1.5">
-            <span id="autoDot" class="w-2 h-2 rounded-full bg-zinc-500"></span>
-            <span id="autoLabel">Auto Demo: TẮT</span>
-          </button>
-
-          <button id="btnSfx" type="button" class="studio-btn px-3 py-1.5 rounded-xl bg-[#181a21] border border-white/10 text-xs font-semibold text-zinc-300 flex items-center justify-center gap-1.5">
-            <span id="sfxDot" class="w-2 h-2 rounded-full bg-zinc-500"></span>
-            <span id="sfxLabel">Âm thanh OBS: TẮT</span>
-          </button>
-
-          <button id="btnTransparent" type="button" class="studio-btn px-3 py-1.5 rounded-xl bg-[#181a21] border border-white/10 text-xs font-semibold text-zinc-300 flex items-center justify-center gap-1.5">
-            <span id="bgDot" class="w-2 h-2 rounded-full bg-zinc-500"></span>
-            <span id="bgLabel">Nền Sân: ĐẦY ĐỦ</span>
-          </button>
-
-          <button id="btnRestartRound" type="button" class="studio-btn px-3 py-1.5 rounded-xl bg-[#fe2c55]/20 hover:bg-[#fe2c55]/35 border border-[#fe2c55]/50 text-xs font-bold text-rose-200">
-            Nấu Mẻ Mới
-          </button>
+        <div class="stat-box">
+          <div class="stat-k">Tổng Xu phòng</div>
+          <div id="totalCoinsDisplay" class="stat-v" style="font-size:15px;">0 Xu</div>
         </div>
+        <div class="stat-box">
+          <div class="stat-k">Top 1 Gifter</div>
+          <div id="syncMvp" class="stat-v" style="font-size:14px;">Chưa có</div>
+        </div>
+      </div>
+
+      <div class="row-actions">
+        <button id="btnRestartRound" type="button" class="btn-rose btn-sm">🔥 Nấu mẻ bánh mới ngay</button>
+        <span id="tiktokMetaLine" class="hint" style="margin:0;">Chưa kết nối — bấm "Mở màn hình phát dọc 9:16" để đưa vào OBS (1080×1920).</span>
       </div>
     </section>
 
-    <!-- RIGHT: AI VOICE + MANUAL TRIGGERS + LIVE EVENT LOG -->
-    <section class="lg:col-span-7 flex flex-col gap-3.5">
+    <!-- 2. BOT TƯƠNG TÁC MÔ PHỎNG & KÍCH HOẠT NHANH -->
+    <section class="card">
+      <div class="card-head">
+        <h2 class="card-title">Bot tương tác mô phỏng</h2>
+        <button id="btnAutoLive" type="button" class="btn-sand">Tắt bot</button>
+      </div>
 
-      <!-- 1. AI VOICE CONTROL (API KEY PROTECTED ON SERVER) -->
-      <div class="bg-[#14161c] border border-amber-500/25 rounded-2xl p-4 shadow-xl">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <div class="flex items-center gap-2.5">
-            <span class="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center text-amber-300">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/><path d="M19 10v2a7 7 0 01-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
-            </span>
-            <div>
-              <h2 class="text-xs font-bold text-white">Giọng Đọc AI Bình Luận Viên (Server Proxy)</h2>
-              <p id="aiStatusText" class="text-[10.5px] text-amber-300/90">Đang kiểm tra trạng thái Gemini TTS...</p>
-            </div>
-          </div>
-
-          <button id="btnAiVoice" type="button" class="studio-btn px-3.5 py-1.5 rounded-xl bg-amber-500 text-zinc-950 font-bold text-xs shadow-sm">
-            Bật Giọng AI (OBS)
-          </button>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2.5">
-          <select id="voiceSelect" aria-label="Chọn giọng đọc AI" class="bg-[#0d0f14] border border-white/10 rounded-xl px-2.5 py-1.5 text-xs text-zinc-200 outline-none focus:border-amber-400/60">
-            <option value="Fenrir">Giọng Fenrir (MC Hào Hứng)</option>
-            <option value="Puck">Giọng Puck (Trẻ Trung, Cà Khịa)</option>
-            <option value="Aoede">Giọng Aoede (Duyên Dáng, Tự Nhiên)</option>
-            <option value="Kore">Giọng Kore (Sắc Sảo, Dứt Khoát)</option>
-            <option value="Sulafat">Giọng Sulafat (Trầm Ấm, Đêm 30)</option>
+      <div class="grid2">
+        <div class="field">
+          <label for="botSpeedSelect">Nhịp tương tác tự động</label>
+          <select id="botSpeedSelect">
+            <option value="slow">Chậm</option>
+            <option value="medium" selected>Vừa</option>
+            <option value="fast">Nhanh</option>
           </select>
-          <button id="btnTestVoice" type="button" class="studio-btn px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 text-xs font-semibold text-amber-200">
-            Nghe thử MC AI chào phòng
-          </button>
         </div>
-
-        <div class="flex items-center gap-2">
-          <input
-            id="customSpeechInput"
-            type="text"
-            maxlength="200"
-            placeholder="Nhập câu cà khịa để MC AI đọc lên sóng OBS..."
-            class="flex-1 bg-[#0d0f14] border border-white/10 focus:border-amber-400/60 rounded-xl px-3 py-1.5 text-xs text-zinc-100 outline-none"
-          >
-          <button id="btnSpeakCustom" type="button" class="studio-btn px-3.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/35 text-xs font-bold text-amber-200 whitespace-nowrap">
-            Đọc ngay
-          </button>
+        <div class="field">
+          <label for="playerNameInput">Tên người xem test thủ công</label>
+          <input id="playerNameInput" type="text" value="Minh Quân 2077" maxlength="24">
         </div>
       </div>
 
-      <!-- 2. TEST SIMULATOR / MANUAL TRIGGER -->
-      <div class="bg-[#14161c] border border-white/10 rounded-2xl p-4 shadow-xl flex flex-col gap-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <span class="text-xs font-bold text-zinc-200">Kích Hoạt Thủ Công / Giả Lập Quà</span>
-          <span class="text-[11px] font-mono font-bold text-amber-300 bg-amber-500/10 px-2.5 py-0.5 rounded-full border border-amber-500/25">
-            Tổng: <span id="totalCoinsDisplay">0</span> Xu
-          </span>
+      <div class="field" style="margin-top: 10px;">
+        <label for="playerAvatarInput">Link avatar người xem test (tuỳ chọn, https://...)</label>
+        <input id="playerAvatarInput" type="url" placeholder="https://...">
+      </div>
+
+      <hr class="sub-divider">
+      <div class="sub-heading">Kích hoạt quà / Boss thử nghiệm ngay trên sân khấu</div>
+
+      <div class="row-actions" style="margin-top: 6px;">
+        <button type="button" data-action="like" class="btn-mint btn-sm">❤️ Thả Tim • Tiếp củi</button>
+        <button type="button" data-action="firecracker" class="btn-mint btn-sm">🧨 Tràng Pháo Đỏ (1 Xu)</button>
+        <button type="button" data-action="lion" class="btn-mint btn-sm">🦁 Múa Lân (10 Xu)</button>
+        <button type="button" data-action="carp" class="btn-mint btn-sm">🐟 Cá Chép (99 Xu)</button>
+        <button type="button" data-action="fireworks" class="btn-gold btn-sm">🎆 Pháo Hoa 00:00 (500 Xu)</button>
+      </div>
+      <div class="row-actions" style="margin-top: 8px;">
+        <button type="button" data-action="auntie" class="btn-rose btn-sm">👩 Cô Hàng Xóm (15 Xu)</button>
+        <button type="button" data-action="boss_kpi" class="btn-rose btn-sm">💼 Sếp Giao KPI (30 Xu)</button>
+        <button type="button" data-action="mecha_nian" class="btn-rose btn-sm">🤖 Quái Niên Thép (99 Xu)</button>
+      </div>
+    </section>
+
+    <!-- 3. GIỌNG ĐỌC TỰ ĐỘNG (GEMINI TTS PROXY) -->
+    <section class="card">
+      <div class="card-head">
+        <h2 class="card-title">Giọng đọc tự động</h2>
+        <button id="btnAiVoice" type="button" class="btn-sand">Đang tắt</button>
+      </div>
+
+      <div class="grid2">
+        <div class="field">
+          <label for="voiceSelect">Chọn giọng đọc</label>
+          <select id="voiceSelect">
+            <option value="Fenrir">Fenrir — MC Hào Hứng (mặc định)</option>
+            <option value="Puck">Puck — Trẻ Trung, Cà Khịa</option>
+            <option value="Aoede">Aoede — Duyên Dáng, Tự Nhiên</option>
+            <option value="Kore">Kore — Sắc Sảo, Dứt Khoát</option>
+            <option value="Sulafat">Sulafat — Trầm Ấm, Đêm 30</option>
+          </select>
         </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <div class="flex items-center gap-2">
-            <label for="playerNameInput" class="text-[11px] text-zinc-400 whitespace-nowrap">Tên:</label>
-            <input
-              id="playerNameInput"
-              type="text"
-              value="Minh Quân 2077"
-              maxlength="24"
-              class="w-full bg-[#0d0f14] border border-white/10 focus:border-rose-400/60 rounded-xl px-3 py-1.5 text-xs font-semibold text-white outline-none"
-            >
-          </div>
-          <div class="flex items-center gap-2">
-            <label for="playerAvatarInput" class="text-[11px] text-zinc-400 whitespace-nowrap">Avatar URL:</label>
-            <input
-              id="playerAvatarInput"
-              type="url"
-              placeholder="(Tuỳ chọn) https://..."
-              class="w-full bg-[#0d0f14] border border-white/10 focus:border-rose-400/60 rounded-xl px-3 py-1.5 text-xs text-zinc-200 outline-none"
-            >
-          </div>
-        </div>
-
-        <!-- Phe Giữ Lửa -->
-        <div>
-          <div class="flex items-center justify-between mb-2">
-            <h3 class="text-[11px] font-bold text-emerald-400 uppercase tracking-wider">Phe Giữ Lửa Đêm 30</h3>
-            <span class="text-[10px] text-zinc-400">Bảo vệ &amp; tăng tốc chín nồi bánh</span>
-          </div>
-          <div class="grid grid-cols-2 gap-2">
-            <button type="button" data-action="like" class="studio-btn col-span-2 p-2.5 rounded-xl bg-emerald-950/40 hover:bg-emerald-950/65 border border-emerald-500/30 flex items-center justify-between text-left">
-              <div>
-                <div class="text-xs font-bold text-emerald-200">Thả Tim • Châm Thêm Củi Hồng</div>
-                <div class="text-[10px] text-zinc-400 mt-0.5">Tăng lửa nấu chín &amp; gọi dân làng tiếp ứng</div>
-              </div>
-              <span class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-[10px] font-bold text-emerald-300">MIỄN PHÍ</span>
-            </button>
-
-            <button type="button" data-action="firecracker" class="studio-btn p-2.5 rounded-xl bg-[#1a1d26] hover:bg-[#222633] border border-white/10 text-left">
-              <div class="flex items-center justify-between mb-1">
-                <span class="text-xs font-bold text-rose-300">Tràng Pháo Đỏ</span>
-                <span class="text-[10px] font-mono font-bold text-amber-300">1 Xu</span>
-              </div>
-              <div class="text-[10px] text-zinc-400 leading-snug">Đốt liên hoàn đẩy lùi đám kẹt xe &amp; deadline</div>
-            </button>
-
-            <button type="button" data-action="lion" class="studio-btn p-2.5 rounded-xl bg-[#1a1d26] hover:bg-[#222633] border border-amber-500/25 text-left">
-              <div class="flex items-center justify-between mb-1">
-                <span class="text-xs font-bold text-amber-300">Múa Lân Sư Rồng</span>
-                <span class="text-[10px] font-mono font-bold text-amber-300">10 Xu</span>
-              </div>
-              <div class="text-[10px] text-zinc-400 leading-snug">Lân truyền thống xông ra quét sân</div>
-            </button>
-
-            <button type="button" data-action="carp" class="studio-btn p-2.5 rounded-xl bg-[#1a1d26] hover:bg-[#222633] border border-sky-500/25 text-left">
-              <div class="flex items-center justify-between mb-1">
-                <span class="text-xs font-bold text-sky-300">Cá Chép Phản Lực</span>
-                <span class="text-[10px] font-mono font-bold text-amber-300">99 Xu</span>
-              </div>
-              <div class="text-[10px] text-zinc-400 leading-snug">Thả mưa Bao Lì Xì hồi máu + bật Khiên</div>
-            </button>
-
-            <button type="button" data-action="fireworks" class="studio-btn p-2.5 rounded-xl bg-gradient-to-br from-amber-600/25 to-rose-700/25 hover:from-amber-600/35 hover:to-rose-700/35 border border-amber-400/50 text-left">
-              <div class="flex items-center justify-between mb-1">
-                <span class="text-xs font-bold text-amber-200">Pháo Hoa Giao Thừa</span>
-                <span class="text-[10px] font-mono font-bold text-amber-300">500 Xu</span>
-              </div>
-              <div class="text-[10px] text-zinc-300 leading-snug">Điểm 00:00 xóa sổ 100% Boss + vinh danh</div>
-            </button>
-          </div>
-        </div>
-
-        <!-- Phe Phá Bếp -->
-        <div>
-          <div class="flex items-center justify-between mb-2">
-            <h3 class="text-[11px] font-bold text-rose-400 uppercase tracking-wider">Phe Phá Bếp (Tạo Drama)</h3>
-            <span class="text-[10px] text-zinc-400">Kích thích người xem nổ quà cản Boss</span>
-          </div>
-          <div class="grid grid-cols-3 gap-2">
-            <button type="button" data-action="auntie" class="studio-btn p-2.5 rounded-xl bg-[#1a1d26] hover:bg-rose-950/35 border border-white/10 text-left">
-              <div class="text-[11px] font-bold text-pink-300 leading-tight">Cô Hàng Xóm</div>
-              <div class="text-[9.5px] text-zinc-400 mt-1 leading-snug">Soi đèn hỏi lương &amp; cưới</div>
-              <div class="mt-1.5 text-[10px] font-mono font-bold text-amber-300">15 Xu</div>
-            </button>
-
-            <button type="button" data-action="boss_kpi" class="studio-btn p-2.5 rounded-xl bg-[#1a1d26] hover:bg-sky-950/35 border border-white/10 text-left">
-              <div class="text-[11px] font-bold text-sky-300 leading-tight">Sếp Giao KPI</div>
-              <div class="text-[9.5px] text-zinc-400 mt-1 leading-snug">Đóng băng người giữ bếp</div>
-              <div class="mt-1.5 text-[10px] font-mono font-bold text-amber-300">30 Xu</div>
-            </button>
-
-            <button type="button" data-action="mecha_nian" class="studio-btn p-2.5 rounded-xl bg-[#1a1d26] hover:bg-red-950/40 border border-rose-500/30 text-left">
-              <div class="text-[11px] font-bold text-rose-300 leading-tight">Quái Niên Thép</div>
-              <div class="text-[9.5px] text-zinc-400 mt-1 leading-snug">Siêu Boss tấn công nồi bánh</div>
-              <div class="mt-1.5 text-[10px] font-mono font-bold text-amber-300">99 Xu</div>
-            </button>
+        <div class="field">
+          <label for="customSpeechInput">Đọc câu tự nhập lên sóng</label>
+          <div style="display:flex; gap:8px;">
+            <input id="customSpeechInput" type="text" maxlength="200" placeholder="Nhập lời muốn MC AI đọc...">
+            <button id="btnSpeakCustom" type="button" class="btn-mint" style="white-space:nowrap;">🔊 Đọc ngay</button>
           </div>
         </div>
       </div>
 
-      <!-- 3. REALTIME TIKTOK EVENT LOG -->
-      <div class="bg-[#14161c] border border-white/10 rounded-2xl p-4 shadow-xl">
-        <div class="flex items-center justify-between mb-2">
-          <h2 class="text-xs font-bold text-zinc-200">Nhật Ký Tương Tác Trực Tiếp</h2>
-          <button id="btnClearLog" type="button" class="text-[10.5px] text-zinc-400 hover:text-zinc-200">Xóa log</button>
+      <div class="row-actions">
+        <button type="button" data-preset-speech="Xin chào bà con đang có mặt trong bếp bánh chưng đêm ba mươi! Thả tim tiếp củi giữ lửa ngay nào!" class="btn-mint btn-sm">
+          Chào phòng đêm 30 🔥
+        </button>
+        <button type="button" data-preset-speech="Cô hàng xóm lại qua hỏi lương thưởng rồi bà con ơi! Đốt pháo đỏ đuổi cổ giúp bếp trưởng đi nào!" class="btn-mint btn-sm">
+          Cà khịa Cô Hàng Xóm 🧨
+        </button>
+        <button type="button" data-preset-speech="Chúc cả phòng live năm mới an khang thịnh vượng, vạn sự như ý, tiền vào như nước!" class="btn-mint btn-sm">
+          Chúc Tết an khang 🎆
+        </button>
+      </div>
+
+      <p id="aiStatusText" class="hint">Đang kiểm tra trạng thái Gemini TTS trên máy chủ...</p>
+    </section>
+
+    <!-- 4. CÀI ĐẶT SÂN KHẤU & HIỂN THỊ COMMENT -->
+    <section class="card">
+      <div class="card-head">
+        <h2 class="card-title">Cài đặt sân khấu</h2>
+        <button id="btnResetStage" type="button" class="btn-sand btn-sm">Về mặc định</button>
+      </div>
+
+      <div class="grid4">
+        <div class="field">
+          <label for="transparentBgSelect">Nền sân khấu</label>
+          <select id="transparentBgSelect">
+            <option value="false">Sân gạch đêm 30 đầy đủ</option>
+            <option value="true">Trong suốt (AR đè Camera OBS)</option>
+          </select>
         </div>
-        <div id="activityLog" class="h-48 overflow-y-auto flex flex-col gap-1.5 pr-1 text-xs">
-          <div class="text-[11px] text-zinc-500 italic">Đang chờ sự kiện từ phòng Live TikTok hoặc bảng Đạo diễn...</div>
+        <div class="field">
+          <label for="petalLevelSelect">Mức hoa đào/mai rơi</label>
+          <select id="petalLevelSelect">
+            <option value="off">Tắt</option>
+            <option value="low">Ít</option>
+            <option value="medium">Vừa</option>
+            <option value="high">Nhiều</option>
+          </select>
         </div>
+        <div class="field">
+          <label for="roundDurationSelect">Thời lượng 1 mẻ bánh</label>
+          <select id="roundDurationSelect">
+            <option value="60">60 giây</option>
+            <option value="90">90 giây (mặc định)</option>
+            <option value="120">120 giây</option>
+            <option value="180">180 giây</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="maxDefendersSelect">Số dân làng quanh bếp</label>
+          <select id="maxDefendersSelect">
+            <option value="6">6 người</option>
+            <option value="10">10 người (mặc định)</option>
+            <option value="14">14 người</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="check-grid">
+        <label class="check-item">
+          <input id="chkSfxEnabled" type="checkbox">
+          <span>Âm thanh hiệu ứng (pháo, trống lân)</span>
+        </label>
+        <label class="check-item">
+          <input id="chkAutoRestart" type="checkbox">
+          <span>Tự động nấu mẻ mới sau khi kết thúc (8s)</span>
+        </label>
+        <label class="check-item">
+          <input id="chkChatCommands" type="checkbox">
+          <span>Lệnh chat (!phao, !lan, !cohangxom...)</span>
+        </label>
+      </div>
+
+      <div class="grid2" style="margin-top: 14px;">
+        <div class="range-field">
+          <div class="range-top">
+            <span>Âm lượng hiệu ứng</span>
+            <span id="sfxVolumeVal" class="range-val">80%</span>
+          </div>
+          <input id="sfxVolumeRange" type="range" min="0" max="100" value="80">
+        </div>
+        <div class="range-field">
+          <div class="range-top">
+            <span>Âm lượng giọng AI</span>
+            <span id="voiceVolumeVal" class="range-val">95%</span>
+          </div>
+          <input id="voiceVolumeRange" type="range" min="0" max="100" value="95">
+        </div>
+      </div>
+
+      <hr class="sub-divider">
+      <div class="sub-heading">Hiển thị các bảng trên màn hình phát dọc 9:16</div>
+      <div class="check-grid" style="margin-top: 6px;">
+        <label class="check-item">
+          <input id="chkShowComments" type="checkbox">
+          <span>Bình luận nổi (comment trên màn hình game)</span>
+        </label>
+        <label class="check-item">
+          <input id="chkShowGiftToasts" type="checkbox">
+          <span>Thông báo quà tặng nổi</span>
+        </label>
+        <label class="check-item">
+          <input id="chkShowAiCaption" type="checkbox">
+          <span>Phụ đề AI MC</span>
+        </label>
+        <label class="check-item">
+          <input id="chkShowSpotlight" type="checkbox">
+          <span>Spotlight 00:00 Giao Thừa</span>
+        </label>
+      </div>
+      <p class="hint">
+        Mặc định đã <strong>tắt Bình luận nổi</strong> để sân khấu sạch sẽ, tập trung vào game và nồi bánh chưng. Khi bật lại, khung chat chỉ hiện tối đa 2 dòng ngắn và tự mờ sau 4.5 giây.
+      </p>
+    </section>
+
+    <!-- 5. VỊ TRÍ / CỠ CÁC BẢNG -->
+    <section class="card">
+      <div class="card-head">
+        <h2 class="card-title">Vị trí / cỡ các bảng</h2>
+        <button id="btnResetAllLayout" type="button" class="btn-mint btn-sm">Về mặc định</button>
+      </div>
+      <p class="hint" style="margin-top: 0; margin-bottom: 12px;">
+        Kéo là sân đổi ngay, không cần tải lại trang sân. Ngang/Dọc là lệch % so với vị trí gốc (-20..+20). Cỡ là % so với cỡ gốc (50..150%).
+      </p>
+
+      <div id="layoutControlsContainer"></div>
+    </section>
+
+    <!-- 6. LUẬT CHƠI & ÁNH XẠ QUÀ TIKTOK -->
+    <section class="card">
+      <div class="card-head">
+        <h2 class="card-title">Luật chơi &amp; Quà TikTok gọi hiệu ứng</h2>
+        <div style="display:flex; gap:8px;">
+          <button id="btnResetGiftMap" type="button" class="btn-sand btn-sm">↺ Về mặc định</button>
+          <button id="btnSaveGiftMap" type="button" class="btn-primary btn-sm">Lưu bảng quà</button>
+        </div>
+      </div>
+
+      <div id="giftRulesContainer" style="display:flex; flex-direction:column; gap:8px;"></div>
+
+      <hr class="sub-divider">
+      <div class="sub-heading">Gán nhanh tên quà mới</div>
+      <div class="grid3">
+        <input id="quickGiftName" type="text" placeholder="Tên món quà, ví dụ: Galaxy">
+        <select id="quickGiftAction">
+          <option value="firecracker">🧨 Tràng Pháo Đỏ (Phe Giữ)</option>
+          <option value="lion">🦁 Múa Lân Sư Rồng (Phe Giữ)</option>
+          <option value="carp">🐟 Cá Chép Phản Lực (Phe Giữ)</option>
+          <option value="fireworks">🎆 Pháo Hoa 00:00 (Phe Giữ)</option>
+          <option value="auntie">👩 Cô Hàng Xóm (Phe Phá)</option>
+          <option value="boss_kpi">💼 Sếp Giao KPI (Phe Phá)</option>
+          <option value="mecha_nian">🤖 Quái Niên Thép (Phe Phá)</option>
+        </select>
+        <button id="btnQuickAssignGift" type="button" class="btn-mint">+ Gán</button>
+      </div>
+    </section>
+
+    <!-- 7. NHẬT KÝ SỰ KIỆN -->
+    <section class="card">
+      <div class="card-head">
+        <h2 class="card-title">Nhật ký sự kiện</h2>
+        <button id="btnClearLog" type="button" class="btn-sand btn-sm">Xóa log</button>
+      </div>
+      <div id="log" class="log-box">
+        <div class="hint" style="margin:0;">Đang chờ sự kiện từ phòng Live TikTok hoặc nút thử nghiệm...</div>
+      </div>
+    </section>
+
+    <!-- 8. NHẬT KÝ TRUY CẬP (IP) -->
+    <section class="card">
+      <div class="card-head">
+        <h2 class="card-title">Nhật ký truy cập (IP)</h2>
+        <button id="btnRefreshVisits" type="button" class="btn-mint btn-sm">Làm mới</button>
+      </div>
+      <div id="visits" class="log-box">
+        <div class="hint" style="margin:0;">Đang tải nhật ký truy cập...</div>
       </div>
     </section>
   </main>
-
-  <!-- GIFT MAP CONFIGURATION MODAL (NATIVE DIALOG) -->
-  <dialog id="giftMapDialog" closedby="any" aria-labelledby="giftMapTitle">
-    <div class="w-[92vw] max-w-[540px] bg-[#14161c] border border-white/15 rounded-3xl p-5 shadow-2xl text-zinc-100">
-      <div class="flex items-center justify-between mb-3 pb-2.5 border-b border-white/10">
-        <div>
-          <h1 id="giftMapTitle" class="text-base font-bold text-white">Cấu Hình Ánh Xạ Quà TikTok</h1>
-          <p class="text-[11px] text-zinc-400">Tên quà cách nhau bởi dấu phẩy (không phân biệt hoa/thường)</p>
-        </div>
-        <button type="button" id="btnCloseGiftMap" class="studio-btn px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold">
-          Đóng
-        </button>
-      </div>
-
-      <form id="giftMapForm" class="flex flex-col gap-3 max-h-[65vh] overflow-y-auto pr-1">
-        <label class="flex items-center justify-between gap-3 bg-[#0d0f14] border border-white/10 rounded-xl p-3 cursor-pointer">
-          <div>
-            <div class="text-xs font-bold text-emerald-300">Cho phép Lệnh Chat (!phao, !lan, !cohangxom...)</div>
-            <div class="text-[10.5px] text-zinc-400">Hữu ích khi test tương tác từ bình luận thật mà chưa tốn Xu</div>
-          </div>
-          <input id="chkChatCommands" type="checkbox" class="w-4 h-4 accent-emerald-500">
-        </label>
-
-        <div id="giftRulesContainer" class="flex flex-col gap-2.5"></div>
-
-        <div class="flex items-center justify-end gap-2 pt-2 border-t border-white/10">
-          <button type="button" id="btnCancelGiftMap" class="studio-btn px-3.5 py-2 rounded-xl bg-white/10 text-xs font-semibold">
-            Hủy
-          </button>
-          <button type="submit" class="studio-btn px-4 py-2 rounded-xl bg-amber-500 text-zinc-950 text-xs font-bold">
-            Lưu Cấu Hình
-          </button>
-        </div>
-      </form>
-    </div>
-  </dialog>
 
   <script type="module" src="/js/dashboard.js"></script>
 </body>

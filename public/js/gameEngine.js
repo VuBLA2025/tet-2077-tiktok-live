@@ -184,6 +184,11 @@ export class TetBanhChungGame {
       running: true,
       autoLive: Boolean(autoLive),
       transparentBg: Boolean(transparentBg),
+      roundDuration: GAME_DURATION,
+      maxDefenders: 10,
+      petalLevel: 'low',
+      botSpeed: 'medium',
+      showSpotlight: true,
       timeLeft: GAME_DURATION,
       cookProgress: 0,
       potMaxHp: 1000,
@@ -427,8 +432,10 @@ export class TetBanhChungGame {
   }
 
   initAtmosphere() {
+    const counts = { off: 0, low: 8, medium: 16, high: 28 };
+    const targetCount = counts[this.state.petalLevel] ?? 8;
     this.state.petals = [];
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < targetCount; i++) {
       this.state.petals.push({
         x: Math.random() * LOGICAL_W,
         y: Math.random() * LOGICAL_H,
@@ -440,6 +447,45 @@ export class TetBanhChungGame {
     }
     this.state.steamClouds = [];
     this.state.embers = [];
+  }
+
+  setPetalLevel(level) {
+    const counts = { off: 0, low: 8, medium: 16, high: 28 };
+    if (!Object.hasOwn(counts, level)) return;
+    this.state.petalLevel = level;
+    const targetCount = counts[level];
+    while (this.state.petals.length > targetCount) this.state.petals.pop();
+    while (this.state.petals.length < targetCount) {
+      this.state.petals.push({
+        x: Math.random() * LOGICAL_W,
+        y: Math.random() * LOGICAL_H,
+        size: 2.5 + Math.random() * 2.5,
+        speedY: 14 + Math.random() * 20,
+        sway: Math.random() * Math.PI * 2,
+        color: Math.random() > 0.45 ? 'rgba(244, 114, 182, 0.75)' : 'rgba(250, 204, 21, 0.75)'
+      });
+    }
+  }
+
+  applySettings(settings = {}) {
+    if (!settings || typeof settings !== 'object') return;
+    if (typeof settings.transparentBg === 'boolean') this.setTransparentBg(settings.transparentBg);
+    if (typeof settings.autoLive === 'boolean') this.setAutoLive(settings.autoLive);
+    if (typeof settings.showSpotlight === 'boolean') this.state.showSpotlight = settings.showSpotlight;
+    if (settings.petalLevel) this.setPetalLevel(settings.petalLevel);
+    if (settings.botSpeed) this.state.botSpeed = settings.botSpeed;
+    if (Number.isFinite(Number(settings.roundDuration))) {
+      const dur = Math.max(30, Math.min(300, Math.round(Number(settings.roundDuration))));
+      this.state.roundDuration = dur;
+      if (this.state.timeLeft > dur) this.state.timeLeft = dur;
+    }
+    if (Number.isFinite(Number(settings.maxDefenders))) {
+      const cap = Math.max(4, Math.min(16, Math.round(Number(settings.maxDefenders))));
+      this.state.maxDefenders = cap;
+      if (this.state.defenders.length > cap) {
+        this.state.defenders.length = cap;
+      }
+    }
   }
 
   initDefenders() {
@@ -459,7 +505,8 @@ export class TetBanhChungGame {
       return;
     }
 
-    if (this.state.defenders.length >= 10) {
+    const maxCap = this.state.maxDefenders || 10;
+    if (this.state.defenders.length >= maxCap) {
       const pick = this.state.defenders[Math.floor(Math.random() * this.state.defenders.length)];
       pick.name = name;
       pick.avatarUrl = avatarUrl || '';
@@ -468,7 +515,7 @@ export class TetBanhChungGame {
     }
 
     const idx = idxOverride !== null ? idxOverride : this.state.defenders.length;
-    const angle = Math.PI + 0.3 + (idx / 9) * (Math.PI - 0.6);
+    const angle = Math.PI + 0.3 + (idx / Math.max(1, maxCap - 1)) * (Math.PI - 0.6);
     const outfits = ['#b91c1c', '#d97706', '#047857', '#be123c', '#0369a1'];
     this.state.defenders.push({
       name,
@@ -502,7 +549,7 @@ export class TetBanhChungGame {
   resetGame() {
     const s = this.state;
     s.running = true;
-    s.timeLeft = GAME_DURATION;
+    s.timeLeft = s.roundDuration || GAME_DURATION;
     s.cookProgress = 0;
     s.potHp = s.potMaxHp;
     s.potShieldTimer = 0;
@@ -529,12 +576,6 @@ export class TetBanhChungGame {
     s.floatingLabels = [];
 
     this.initDefenders();
-    this.onLiveChat?.({
-      user: 'Bếp Tết 2077',
-      avatarUrl: '',
-      text: 'Mẻ bánh chưng mới đã lên bếp! Bà con thả tim tiếp củi giữ lửa nhé.',
-      isHost: true
-    });
     this.aiVoice?.enqueue(
       'Mẻ bánh chưng mới vừa bắc lên bếp củi rồi bà con ơi! Mọi người thả tim giữ lửa cùng nhau đón Giao Thừa nào!',
       'excited',
@@ -609,9 +650,6 @@ export class TetBanhChungGame {
         this.spawnFloatingLabel(pot.x + (Math.random() - 0.5) * 45, pot.y - 42, '+Tiếp Củi Hồng', '#fde68a', 11);
         this.fireDefensiveSparks(3);
         this.soundFx?.playSpark();
-        if (!isSilentAuto || Math.random() < 0.3) {
-          this.onLiveChat?.({ user, avatarUrl, text: 'vừa thả tim châm thêm củi hồng giữ bếp!' });
-        }
         break;
       }
 
@@ -640,7 +678,6 @@ export class TetBanhChungGame {
         }
         const label = giftName || 'Tràng Pháo Đỏ';
         this.onGiftToast?.({ user, avatarUrl, giftName: label, subText: 'Nổ liên hoàn', accent: 'rose' });
-        this.onLiveChat?.({ user, avatarUrl, text: `vừa tặng ${label} đốt pháo đuổi vận xui!` });
         if (!isSilentAuto) {
           this.aiVoice?.enqueue(`Cảm ơn ${user} vừa đốt tràng pháo đỏ cực giòn giã! Đẩy lùi hết đám deadline đi nào!`, 'excited', false);
         }
@@ -663,7 +700,6 @@ export class TetBanhChungGame {
         });
         const label = giftName || 'Múa Lân Sư Rồng';
         this.onGiftToast?.({ user, avatarUrl, giftName: label, subText: 'Quét sạch sân', accent: 'amber' });
-        this.onLiveChat?.({ user, avatarUrl, text: `triệu hồi Đoàn Múa Lân Sư Rồng (${label}) vào sân!` });
         this.aiVoice?.enqueue(`Quá đỉnh luôn! Cảm ơn ${user} đã gọi Đoàn Múa Lân Sư Rồng xông trận quét sạch đám phá bếp!`, 'excited', true);
         break;
       }
@@ -686,7 +722,6 @@ export class TetBanhChungGame {
         s.potShieldTimer = Math.max(s.potShieldTimer, 9);
         const label = giftName || 'Cá Chép Phản Lực';
         this.onGiftToast?.({ user, avatarUrl, giftName: label, subText: 'Hồi máu & Khiên', accent: 'sky' });
-        this.onLiveChat?.({ user, avatarUrl, text: `gọi Cá Chép Phản Lực (${label}) rải Bao Lì Xì cứu nồi!` });
         this.aiVoice?.enqueue(`Xin vía cực mạnh! Đại gia ${user} vừa gọi Cá Chép Vượt Vũ Môn thả mưa bao lì xì hồi máu cho nồi bánh chưng!`, 'celebrate', true);
         break;
       }
@@ -718,7 +753,6 @@ export class TetBanhChungGame {
 
         const label = giftName || 'Pháo Hoa Giao Thừa';
         this.onGiftToast?.({ user, avatarUrl, giftName: label, subText: `VIP ${coinVal} Xu`, accent: 'amber' });
-        this.onLiveChat?.({ user, avatarUrl, text: `bắn ĐẠI PHÁO HOA GIAO THỪA (${label}) vinh danh cả phòng!`, isHost: false });
         this.aiVoice?.enqueue(`Chúc mừng năm mới! Vinh danh đại gia ${user} vừa khai hỏa Đại Pháo Hoa Giao Thừa, quét sạch toàn bộ quái phá Tết!`, 'celebrate', true);
         break;
       }
@@ -731,7 +765,6 @@ export class TetBanhChungGame {
         this.spawnBoss('auntie', user, avatarUrl);
         const label = giftName || 'Cô Hàng Xóm';
         this.onGiftToast?.({ user, avatarUrl, giftName: label, subText: 'Hỏi chuyện lương & cưới', accent: 'rose' });
-        this.onLiveChat?.({ user, avatarUrl, text: 'vừa mời Cô Hàng Xóm sang sân hỏi thăm lương thưởng!' });
         this.aiVoice?.enqueue(`Toang rồi bà con ơi! ${user} vừa triệu hồi Cô Hàng Xóm sang hỏi lương mấy chục củ với bao giờ lấy chồng! Đốt pháo cản ngay!`, 'sarcastic', true);
         break;
       }
@@ -745,7 +778,6 @@ export class TetBanhChungGame {
         this.spawnBoss('kpi', user, avatarUrl);
         const label = giftName || 'Sếp Giao KPI';
         this.onGiftToast?.({ user, avatarUrl, giftName: label, subText: 'Đóng băng 4 giây', accent: 'sky' });
-        this.onLiveChat?.({ user, avatarUrl, text: 'thả Sếp Tổng giao KPI đêm 30 đóng băng cả sân!' });
         this.aiVoice?.enqueue(`Trời đất ơi! ${user} quá ác, đêm ba mươi còn gọi Sếp Tổng giao KPI đóng băng toàn bộ người giữ bếp rồi!`, 'dramatic', true);
         break;
       }
@@ -758,7 +790,6 @@ export class TetBanhChungGame {
         this.spawnBoss('mecha_nian', user, avatarUrl);
         const label = giftName || 'Quái Niên Thép';
         this.onGiftToast?.({ user, avatarUrl, giftName: label, subText: 'Siêu Boss Đổ Bộ', accent: 'rose' });
-        this.onLiveChat?.({ user, avatarUrl, text: 'thả SIÊU BOSS QUÁI NIÊN THÉP vào phá nồi bánh chưng!' });
         this.aiVoice?.enqueue(`Cảnh báo khẩn cấp! Quái Thú Niên Cơ Khí của ${user} đang lao thẳng vào nồi bánh chưng! Cần Múa Lân hoặc Pháo Hoa giải cứu gấp!`, 'dramatic', true);
         break;
       }
@@ -1102,8 +1133,9 @@ export class TetBanhChungGame {
     if (s.fireBoostTimer > 0) s.fireBoostTimer = Math.max(0, s.fireBoostTimer - dt);
     if (s.freezeTimer > 0) s.freezeTimer = Math.max(0, s.freezeTimer - dt);
 
+    const dur = s.roundDuration || GAME_DURATION;
     s.timeLeft = Math.max(0, s.timeLeft - dt);
-    const cookRate = (100 / GAME_DURATION) * (s.fireBoostTimer > 0 ? 1.4 : 1.0);
+    const cookRate = (100 / dur) * (s.fireBoostTimer > 0 ? 1.4 : 1.0);
     s.cookProgress = Math.min(100, s.cookProgress + cookRate * dt);
 
     if (s.timeLeft <= 30 && !s.bossSpawnedAt30) {
@@ -1119,7 +1151,7 @@ export class TetBanhChungGame {
     s.enemySpawnTimer -= dt;
     if (s.enemySpawnTimer <= 0) {
       this.spawnSmallEnemy();
-      const rush = 1 - (s.timeLeft / GAME_DURATION) * 0.42;
+      const rush = 1 - (s.timeLeft / dur) * 0.42;
       s.enemySpawnTimer = Math.max(0.85, 1.9 - rush);
     }
 
@@ -1127,7 +1159,9 @@ export class TetBanhChungGame {
       s.autoEventTimer -= dt;
       if (s.autoEventTimer <= 0) {
         this.runAutoLiveEvent();
-        s.autoEventTimer = 1.6 + Math.random() * 2.2;
+        const speedRange =
+          s.botSpeed === 'slow' ? [3.2, 1.8] : s.botSpeed === 'fast' ? [0.7, 0.8] : [1.6, 1.8];
+        s.autoEventTimer = speedRange[0] + Math.random() * speedRange[1];
       }
     }
 
@@ -1465,7 +1499,7 @@ export class TetBanhChungGame {
       c.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
     }
 
-    if (s.midnightOverlay > 0 || s.vipTimer > 0) {
+    if (s.showSpotlight && (s.midnightOverlay > 0 || s.vipTimer > 0)) {
       c.save();
       c.fillStyle = `rgba(4, 6, 12, ${Math.min(0.55, s.midnightOverlay)})`;
       c.fillRect(0, 0, LOGICAL_W, LOGICAL_H);

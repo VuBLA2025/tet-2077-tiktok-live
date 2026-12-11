@@ -1,3 +1,4 @@
 node_modules/
 .env
 server/config/gift-map.local.json
+server/config/stage-settings.local.json

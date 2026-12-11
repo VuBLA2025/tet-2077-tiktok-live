@@ -3,65 +3,86 @@ import { pickAvatarColor, resolveSafeAvatarSrc } from './avatarCache.js';
 const socket = typeof window.io === 'function' ? window.io() : null;
 
 const ACTION_LABELS = {
-  like: 'Thả Tim • Tiếp Củi',
   firecracker: 'Tràng Pháo Đỏ (1 Xu)',
   lion: 'Múa Lân Sư Rồng (10 Xu)',
   carp: 'Cá Chép Phản Lực (99 Xu)',
-  fireworks: 'Pháo Hoa Giao Thừa (500 Xu)',
+  fireworks: 'Pháo Hoa 00:00 (500 Xu)',
   auntie: 'Cô Hàng Xóm (15 Xu)',
   boss_kpi: 'Sếp Giao KPI (30 Xu)',
   mecha_nian: 'Quái Niên Thép (99 Xu)'
 };
 
-let autoLiveEnabled = false;
-let sfxEnabled = false;
-let transparentEnabled = false;
-let aiVoiceEnabled = false;
-let currentGiftConfig = null;
+const LAYOUT_GROUPS = [
+  { key: 'hud', title: '🔥 Thanh độ bền & độ chín nồi' },
+  { key: 'caption', title: '🎙️ Phụ đề AI MC' },
+  { key: 'toast', title: '🎁 Thông báo quà tặng' },
+  { key: 'chat', title: '💬 Khung bình luận nổi' }
+];
+
+let stageSettings = null;
+let giftConfig = null;
+let layoutDebounce = null;
 
 const el = {
-  liveBadge: document.getElementById('liveBadge'),
-  liveDot: document.getElementById('liveDot'),
-  liveBadgeText: document.getElementById('liveBadgeText'),
+  toastRegion: document.getElementById('toastRegion'),
+  liveStatusPill: document.getElementById('liveStatusPill'),
   tiktokMetaLine: document.getElementById('tiktokMetaLine'),
   connectForm: document.getElementById('connectForm'),
   usernameInput: document.getElementById('tiktokUsernameInput'),
+  sessionInput: document.getElementById('tiktokSessionInput'),
   btnConnect: document.getElementById('btnConnectTiktok'),
   btnDisconnect: document.getElementById('btnDisconnectTiktok'),
   statViewers: document.getElementById('statViewers'),
+  statRoomId: document.getElementById('statRoomId'),
   statLikes: document.getElementById('statLikes'),
-  syncTimer: document.getElementById('syncTimer'),
   syncHp: document.getElementById('syncHp'),
-  syncMvp: document.getElementById('syncMvp'),
+  syncTimer: document.getElementById('syncTimer'),
   totalCoins: document.getElementById('totalCoinsDisplay'),
+  syncMvp: document.getElementById('syncMvp'),
+  btnRestartRound: document.getElementById('btnRestartRound'),
+
   btnAutoLive: document.getElementById('btnAutoLive'),
-  autoDot: document.getElementById('autoDot'),
-  autoLabel: document.getElementById('autoLabel'),
-  btnSfx: document.getElementById('btnSfx'),
-  sfxDot: document.getElementById('sfxDot'),
-  sfxLabel: document.getElementById('sfxLabel'),
-  btnTransparent: document.getElementById('btnTransparent'),
-  bgDot: document.getElementById('bgDot'),
-  bgLabel: document.getElementById('bgLabel'),
-  btnRestart: document.getElementById('btnRestartRound'),
-  btnAiVoice: document.getElementById('btnAiVoice'),
-  aiStatusText: document.getElementById('aiStatusText'),
-  voiceSelect: document.getElementById('voiceSelect'),
-  btnTestVoice: document.getElementById('btnTestVoice'),
-  customSpeechInput: document.getElementById('customSpeechInput'),
-  btnSpeakCustom: document.getElementById('btnSpeakCustom'),
+  botSpeedSelect: document.getElementById('botSpeedSelect'),
   playerNameInput: document.getElementById('playerNameInput'),
   playerAvatarInput: document.getElementById('playerAvatarInput'),
-  activityLog: document.getElementById('activityLog'),
-  btnClearLog: document.getElementById('btnClearLog'),
-  toastRegion: document.getElementById('toastRegion'),
-  giftMapDialog: document.getElementById('giftMapDialog'),
-  btnOpenGiftMap: document.getElementById('btnOpenGiftMap'),
-  btnCloseGiftMap: document.getElementById('btnCloseGiftMap'),
-  btnCancelGiftMap: document.getElementById('btnCancelGiftMap'),
-  giftMapForm: document.getElementById('giftMapForm'),
+
+  btnAiVoice: document.getElementById('btnAiVoice'),
+  voiceSelect: document.getElementById('voiceSelect'),
+  customSpeechInput: document.getElementById('customSpeechInput'),
+  btnSpeakCustom: document.getElementById('btnSpeakCustom'),
+  aiStatusText: document.getElementById('aiStatusText'),
+
+  btnResetStage: document.getElementById('btnResetStage'),
+  transparentBgSelect: document.getElementById('transparentBgSelect'),
+  petalLevelSelect: document.getElementById('petalLevelSelect'),
+  roundDurationSelect: document.getElementById('roundDurationSelect'),
+  maxDefendersSelect: document.getElementById('maxDefendersSelect'),
+  chkSfxEnabled: document.getElementById('chkSfxEnabled'),
+  chkAutoRestart: document.getElementById('chkAutoRestart'),
   chkChatCommands: document.getElementById('chkChatCommands'),
-  giftRulesContainer: document.getElementById('giftRulesContainer')
+  sfxVolumeRange: document.getElementById('sfxVolumeRange'),
+  sfxVolumeVal: document.getElementById('sfxVolumeVal'),
+  voiceVolumeRange: document.getElementById('voiceVolumeRange'),
+  voiceVolumeVal: document.getElementById('voiceVolumeVal'),
+  chkShowComments: document.getElementById('chkShowComments'),
+  chkShowGiftToasts: document.getElementById('chkShowGiftToasts'),
+  chkShowAiCaption: document.getElementById('chkShowAiCaption'),
+  chkShowSpotlight: document.getElementById('chkShowSpotlight'),
+
+  layoutControlsContainer: document.getElementById('layoutControlsContainer'),
+  btnResetAllLayout: document.getElementById('btnResetAllLayout'),
+
+  giftRulesContainer: document.getElementById('giftRulesContainer'),
+  btnResetGiftMap: document.getElementById('btnResetGiftMap'),
+  btnSaveGiftMap: document.getElementById('btnSaveGiftMap'),
+  quickGiftName: document.getElementById('quickGiftName'),
+  quickGiftAction: document.getElementById('quickGiftAction'),
+  btnQuickAssignGift: document.getElementById('btnQuickAssignGift'),
+
+  log: document.getElementById('log'),
+  btnClearLog: document.getElementById('btnClearLog'),
+  visits: document.getElementById('visits'),
+  btnRefreshVisits: document.getElementById('btnRefreshVisits')
 };
 
 function escapeHtml(str) {
@@ -74,53 +95,46 @@ function escapeHtml(str) {
 
 function showToast(message, tone = 'info') {
   const div = document.createElement('div');
-  const border =
-    tone === 'error'
-      ? 'border-rose-500/60 bg-rose-950/90 text-rose-100'
-      : tone === 'success'
-        ? 'border-emerald-500/60 bg-emerald-950/90 text-emerald-100'
-        : 'border-amber-400/50 bg-[#181a22]/95 text-amber-100';
-  div.className = `pointer-events-auto border ${border} backdrop-blur-md px-3.5 py-2 rounded-xl text-xs font-semibold shadow-xl max-w-xs`;
+  div.className = `toast-item ${tone === 'success' ? 'is-success' : tone === 'error' ? 'is-error' : ''}`;
   div.textContent = message;
   el.toastRegion.appendChild(div);
   setTimeout(() => { if (div.parentNode) div.parentNode.removeChild(div); }, 3200);
 }
 
-function appendLog({ user = 'Hệ thống', avatarUrl = '', badge = 'EVENT', badgeColor = 'text-amber-300', message }) {
-  if (el.activityLog.firstElementChild?.classList.contains('italic')) {
-    el.activityLog.innerHTML = '';
+function appendLog({ user = 'Hệ thống', avatarUrl = '', badge = 'EVENT', message }) {
+  if (el.log.firstElementChild?.classList.contains('hint')) {
+    el.log.innerHTML = '';
   }
-
   const row = document.createElement('div');
-  row.className = 'flex items-center gap-2 bg-[#0d0f14] border border-white/5 rounded-xl px-2.5 py-1.5';
+  row.className = 'log-item';
+
   const safeSrc = resolveSafeAvatarSrc(avatarUrl);
   const initial = escapeHtml((String(user || '?').trim()[0] || '?').toUpperCase());
   const bg = pickAvatarColor(user);
   const avatarHtml = safeSrc
-    ? `<img src="${escapeHtml(safeSrc)}" alt="" class="w-6 h-6 rounded-full object-cover flex-shrink-0 border border-white/20">`
-    : `<span class="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold text-white flex-shrink-0" style="background:${bg}">${initial}</span>`;
+    ? `<img src="${escapeHtml(safeSrc)}" alt="" class="log-avatar">`
+    : `<span class="log-avatar-fallback" style="background:${bg}">${initial}</span>`;
 
   const timeStr = new Date().toLocaleTimeString('vi-VN', { hour12: false });
   row.innerHTML = `
     ${avatarHtml}
-    <div class="min-w-0 flex-1 leading-snug">
-      <div class="flex items-center gap-1.5">
-        <span class="font-bold text-white truncate">${escapeHtml(user)}</span>
-        <span class="text-[9.5px] font-mono ${badgeColor} uppercase">${escapeHtml(badge)}</span>
-        <span class="text-[9.5px] text-zinc-500 ml-auto font-mono">${timeStr}</span>
-      </div>
-      <div class="text-[11px] text-zinc-300 truncate">${escapeHtml(message)}</div>
+    <div style="min-width:0; flex:1;">
+      <strong>${escapeHtml(user)}</strong>
+      <span style="font-size:11px; color:#8a6d45; margin-left:4px;">[${escapeHtml(badge)}]</span>
+      <span style="margin-left:4px;">${escapeHtml(message)}</span>
     </div>
+    <span class="log-time">${timeStr}</span>
   `;
-  el.activityLog.prepend(row);
-  while (el.activityLog.children.length > 60) {
-    el.activityLog.removeChild(el.activityLog.lastElementChild);
+  el.log.prepend(row);
+  while (el.log.children.length > 60) {
+    el.log.removeChild(el.log.lastElementChild);
   }
 }
 
 function updateTikTokStatusUI(status) {
   if (!status) return;
   el.statViewers.textContent = (status.viewerCount || 0).toLocaleString('vi-VN');
+  el.statRoomId.textContent = status.roomId || '—';
   el.statLikes.textContent = (status.totalLikes || 0).toLocaleString('vi-VN');
 
   if (status.username && !el.usernameInput.value) {
@@ -128,251 +142,150 @@ function updateTikTokStatusUI(status) {
   }
 
   if (status.state === 'CONNECTED') {
-    el.liveBadge.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#fe2c55] text-white text-[11px] font-bold tracking-wide shadow-sm';
-    el.liveDot.className = 'w-1.5 h-1.5 rounded-full bg-white animate-pulse';
-    el.liveBadgeText.textContent = `LIVE • @${status.username}`;
-    el.tiktokMetaLine.textContent = `Đã kết nối Room ID: ${status.roomId || '—'} • Đang nhận sự kiện thật từ TikTok`;
-    el.btnConnect.classList.add('hidden');
-    el.btnDisconnect.classList.remove('hidden');
+    el.liveStatusPill.className = 'status-pill is-live';
+    el.liveStatusPill.textContent = `Đang live @${status.username}`;
+    el.tiktokMetaLine.textContent = `Đã kết nối phòng @${status.username} (Room ${status.roomId || '—'}).`;
+    el.btnDisconnect.disabled = false;
   } else if (status.state === 'CONNECTING') {
-    el.liveBadge.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-600 text-white text-[11px] font-bold tracking-wide';
-    el.liveDot.className = 'w-1.5 h-1.5 rounded-full bg-white animate-ping';
-    el.liveBadgeText.textContent = 'ĐANG KẾT NỐI...';
+    el.liveStatusPill.className = 'status-pill is-connecting';
+    el.liveStatusPill.textContent = 'Đang kết nối...';
     el.tiktokMetaLine.textContent = `Đang bắt tay tới phòng Live @${status.username}...`;
+    el.btnDisconnect.disabled = true;
+  } else if (status.state === 'ERROR') {
+    el.liveStatusPill.className = 'status-pill is-error';
+    el.liveStatusPill.textContent = 'Lỗi kết nối';
+    el.tiktokMetaLine.textContent = status.lastError || 'Không thể kết nối phòng Live TikTok.';
+    el.btnDisconnect.disabled = true;
   } else {
-    el.liveBadge.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-zinc-700 text-white text-[11px] font-bold tracking-wide';
-    el.liveDot.className = 'w-1.5 h-1.5 rounded-full bg-zinc-300';
-    el.liveBadgeText.textContent = status.state === 'ERROR' ? 'LỖI KẾT NỐI' : 'CHƯA KẾT NỐI';
-    el.tiktokMetaLine.textContent = status.lastError
-      ? `Lỗi: ${status.lastError}`
-      : 'Nhập @username đang livestream để nhận quà, thả tim & avatar thật từ TikTok';
-    el.btnConnect.classList.remove('hidden');
-    el.btnDisconnect.classList.add('hidden');
+    el.liveStatusPill.className = 'status-pill';
+    el.liveStatusPill.textContent = 'Chưa kết nối';
+    el.tiktokMetaLine.textContent = 'Chưa kết nối — bấm "Mở màn hình phát dọc 9:16" để đưa vào OBS (1080×1920).';
+    el.btnDisconnect.disabled = true;
   }
 }
 
-function updateToggleButtons() {
-  el.btnAutoLive.className = autoLiveEnabled
-    ? 'studio-btn px-3 py-1.5 rounded-xl bg-emerald-600/20 border border-emerald-500/40 text-xs font-semibold text-emerald-300 flex items-center justify-center gap-1.5'
-    : 'studio-btn px-3 py-1.5 rounded-xl bg-[#181a21] border border-white/10 text-xs font-semibold text-zinc-300 flex items-center justify-center gap-1.5';
-  el.autoDot.className = autoLiveEnabled ? 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse' : 'w-2 h-2 rounded-full bg-zinc-500';
-  el.autoLabel.textContent = autoLiveEnabled ? 'Auto Demo: BẬT' : 'Auto Demo: TẮT';
-
-  el.btnSfx.className = sfxEnabled
-    ? 'studio-btn px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-400/40 text-xs font-semibold text-amber-200 flex items-center justify-center gap-1.5'
-    : 'studio-btn px-3 py-1.5 rounded-xl bg-[#181a21] border border-white/10 text-xs font-semibold text-zinc-300 flex items-center justify-center gap-1.5';
-  el.sfxDot.className = sfxEnabled ? 'w-2 h-2 rounded-full bg-amber-400' : 'w-2 h-2 rounded-full bg-zinc-500';
-  el.sfxLabel.textContent = sfxEnabled ? 'Âm thanh OBS: BẬT' : 'Âm thanh OBS: TẮT';
-
-  el.btnTransparent.className = transparentEnabled
-    ? 'studio-btn px-3 py-1.5 rounded-xl bg-sky-500/20 border border-sky-400/40 text-xs font-semibold text-sky-200 flex items-center justify-center gap-1.5'
-    : 'studio-btn px-3 py-1.5 rounded-xl bg-[#181a21] border border-white/10 text-xs font-semibold text-zinc-300 flex items-center justify-center gap-1.5';
-  el.bgDot.className = transparentEnabled ? 'w-2 h-2 rounded-full bg-sky-400' : 'w-2 h-2 rounded-full bg-zinc-500';
-  el.bgLabel.textContent = transparentEnabled ? 'Nền Sân: TRONG SUỐT' : 'Nền Sân: ĐẦY ĐỦ';
-
-  el.btnAiVoice.textContent = aiVoiceEnabled ? 'Đang Bật AI (OBS)' : 'Bật Giọng AI (OBS)';
-  el.btnAiVoice.className = aiVoiceEnabled
-    ? 'studio-btn px-3.5 py-1.5 rounded-xl bg-emerald-500 text-zinc-950 font-bold text-xs shadow-sm'
-    : 'studio-btn px-3.5 py-1.5 rounded-xl bg-amber-500 text-zinc-950 font-bold text-xs shadow-sm';
+function buildLayoutControls() {
+  el.layoutControlsContainer.innerHTML = '';
+  for (const g of LAYOUT_GROUPS) {
+    const group = document.createElement('div');
+    group.className = 'dashed-group';
+    group.innerHTML = `
+      <div class="group-head">
+        <div class="group-title">${escapeHtml(g.title)}</div>
+        <button type="button" data-reset-layout="${escapeHtml(g.key)}" class="btn-sand btn-sm">Về mặc định</button>
+      </div>
+      <div class="grid3">
+        <div class="range-field">
+          <div class="range-top">
+            <span>Ngang</span>
+            <span class="range-val" data-layout-val="${escapeHtml(g.key)}.x">0%</span>
+          </div>
+          <input type="range" min="-20" max="20" value="0" data-layout-input="${escapeHtml(g.key)}.x">
+        </div>
+        <div class="range-field">
+          <div class="range-top">
+            <span>Dọc</span>
+            <span class="range-val" data-layout-val="${escapeHtml(g.key)}.y">0%</span>
+          </div>
+          <input type="range" min="-20" max="20" value="0" data-layout-input="${escapeHtml(g.key)}.y">
+        </div>
+        <div class="range-field">
+          <div class="range-top">
+            <span>Cỡ</span>
+            <span class="range-val" data-layout-val="${escapeHtml(g.key)}.scale">100%</span>
+          </div>
+          <input type="range" min="50" max="150" value="100" data-layout-input="${escapeHtml(g.key)}.scale">
+        </div>
+      </div>
+    `;
+    el.layoutControlsContainer.appendChild(group);
+  }
 }
 
-function renderGiftMapDialog(cfg) {
+function syncSettingsUI(s) {
+  if (!s) return;
+  stageSettings = s;
+
+  // Bot card
+  el.btnAutoLive.className = s.autoLive ? 'btn-mint' : 'btn-sand';
+  el.btnAutoLive.textContent = s.autoLive ? 'Đang bật bot' : 'Tắt bot';
+  el.botSpeedSelect.value = s.botSpeed || 'medium';
+
+  // AI Voice card
+  el.btnAiVoice.className = s.aiVoiceEnabled ? 'btn-mint' : 'btn-sand';
+  el.btnAiVoice.textContent = s.aiVoiceEnabled ? 'Đang bật' : 'Đang tắt';
+  el.voiceSelect.value = s.voiceName || 'Fenrir';
+
+  // Stage card
+  el.transparentBgSelect.value = s.transparentBg ? 'true' : 'false';
+  el.petalLevelSelect.value = s.petalLevel || 'low';
+  el.roundDurationSelect.value = String(s.roundDuration || 90);
+  el.maxDefendersSelect.value = String(s.maxDefenders || 10);
+  el.chkSfxEnabled.checked = Boolean(s.sfxEnabled);
+  el.chkAutoRestart.checked = s.autoRestart !== false;
+
+  el.sfxVolumeRange.value = String(s.sfxVolume ?? 80);
+  el.sfxVolumeVal.textContent = `${s.sfxVolume ?? 80}%`;
+  el.voiceVolumeRange.value = String(s.voiceVolume ?? 95);
+  el.voiceVolumeVal.textContent = `${s.voiceVolume ?? 95}%`;
+
+  el.chkShowComments.checked = Boolean(s.showComments);
+  el.chkShowGiftToasts.checked = s.showGiftToasts !== false;
+  el.chkShowAiCaption.checked = s.showAiCaption !== false;
+  el.chkShowSpotlight.checked = s.showSpotlight !== false;
+
+  // Layout sliders
+  for (const g of LAYOUT_GROUPS) {
+    const box = s.layout?.[g.key] || { x: 0, y: 0, scale: 100 };
+    for (const axis of ['x', 'y', 'scale']) {
+      const input = el.layoutControlsContainer.querySelector(`[data-layout-input="${g.key}.${axis}"]`);
+      const label = el.layoutControlsContainer.querySelector(`[data-layout-val="${g.key}.${axis}"]`);
+      const val = Number(box[axis] ?? (axis === 'scale' ? 100 : 0));
+      if (input) input.value = String(val);
+      if (label) label.textContent = `${axis !== 'scale' && val > 0 ? '+' : ''}${val}%`;
+    }
+  }
+}
+
+function pushSettingsPatch(patch) {
+  if (stageSettings) {
+    stageSettings = {
+      ...stageSettings,
+      ...patch,
+      layout: patch.layout ? { ...stageSettings.layout, ...patch.layout } : stageSettings.layout
+    };
+  }
+  socket?.emit('director:settings', patch);
+}
+
+function renderGiftRules(cfg) {
   if (!cfg) return;
-  currentGiftConfig = cfg;
+  giftConfig = cfg;
   el.chkChatCommands.checked = Boolean(cfg.chatCommandsEnabled);
   el.giftRulesContainer.innerHTML = '';
 
   for (const [action, rule] of Object.entries(cfg.gifts || {})) {
-    const card = document.createElement('div');
-    card.className = 'bg-[#0d0f14] border border-white/10 rounded-xl p-3 flex flex-col gap-1.5';
-    const sideBadge =
+    const row = document.createElement('div');
+    row.className = 'gift-row';
+    const sideHtml =
       rule.side === 'chaos'
-        ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[9.5px] font-bold">PHE PHÁ</span>'
-        : '<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[9.5px] font-bold">PHE GIỮ</span>';
+        ? '<span class="side-badge side-chaos">PHE PHÁ</span>'
+        : '<span class="side-badge side-guard">PHE GIỮ</span>';
 
-    card.innerHTML = `
-      <div class="flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2">
-          <span class="text-xs font-bold text-white">${escapeHtml(ACTION_LABELS[action] || action)}</span>
-          ${sideBadge}
-        </div>
-        <label class="flex items-center gap-1 text-[10.5px] text-zinc-400">
-          Min Xu:
-          <input type="number" min="0" data-gift-min="${escapeHtml(action)}" value="${Number(rule.minDiamonds || 0)}" class="w-16 bg-[#14161c] border border-white/15 rounded-lg px-2 py-0.5 text-xs font-mono text-amber-200">
-        </label>
+    row.innerHTML = `
+      <div class="gift-tag">
+        <span>${escapeHtml(ACTION_LABELS[action] || action)}</span>
+        ${sideHtml}
       </div>
-      <input type="text" data-gift-names="${escapeHtml(action)}" value="${escapeHtml((rule.names || []).join(', '))}" class="w-full bg-[#14161c] border border-white/10 rounded-lg px-2.5 py-1 text-[11px] text-zinc-200 font-mono outline-none focus:border-amber-400/60">
+      <input type="number" min="0" data-gift-min="${escapeHtml(action)}" value="${Number(rule.minDiamonds || 0)}" title="Số xu tối thiểu">
+      <input type="text" data-gift-names="${escapeHtml(action)}" value="${escapeHtml((rule.names || []).join(', '))}" placeholder="rose, tiktok, ...">
     `;
-    el.giftRulesContainer.appendChild(card);
+    el.giftRulesContainer.appendChild(row);
   }
 }
 
-async function loadHealthAndGiftConfig() {
-  try {
-    const [healthRes, giftRes] = await Promise.all([fetch('/api/health'), fetch('/api/gift-map')]);
-    if (healthRes.ok) {
-      const health = await healthRes.json();
-      updateTikTokStatusUI(health.tiktok);
-      el.aiStatusText.textContent = health.tts?.configured
-        ? `Gemini Server Ready (${health.tts.model}) • API Key được bảo mật`
-        : 'Chưa có GEMINI_API_KEY trong .env • Dùng giọng đọc trình duyệt dự phòng';
-    }
-    if (giftRes.ok) {
-      const giftData = await giftRes.json();
-      renderGiftMapDialog(giftData.config);
-    }
-  } catch {
-    el.aiStatusText.textContent = 'Không kết nối được API máy chủ.';
-  }
-}
-
-// Form connect / disconnect TikTok
-el.connectForm.addEventListener('submit', (e) => {
-  e.preventDefault();
-  const username = el.usernameInput.value.trim().replace(/^@+/, '');
-  if (!username) {
-    showToast('Vui lòng nhập TikTok @username', 'error');
-    el.usernameInput.focus();
-    return;
-  }
-  el.btnConnect.disabled = true;
-  el.btnConnect.textContent = 'Đang nối...';
-
-  socket?.emit('tiktok:connect', { username }, (resp) => {
-    el.btnConnect.disabled = false;
-    el.btnConnect.textContent = 'Kết Nối Live';
-    if (resp?.ok) {
-      showToast(`Đã kết nối tới phòng Live @${username}`, 'success');
-      appendLog({ user: 'TikTok Bridge', badge: 'CONNECTED', badgeColor: 'text-emerald-400', message: `Đã kết nối phòng @${username}` });
-    } else {
-      showToast(resp?.error || 'Không thể kết nối phòng Live', 'error');
-      appendLog({ user: 'TikTok Bridge', badge: 'ERROR', badgeColor: 'text-rose-400', message: resp?.error || 'Kết nối thất bại' });
-    }
-  });
-});
-
-el.btnDisconnect.addEventListener('click', () => {
-  socket?.emit('tiktok:disconnect', () => {
-    showToast('Đã ngắt kết nối phòng Live TikTok');
-  });
-});
-
-// Copy OBS URLs
-document.querySelectorAll('[data-copy-path]').forEach((btn) => {
-  btn.addEventListener('click', async () => {
-    const fullUrl = `${window.location.origin}${btn.getAttribute('data-copy-path')}`;
-    try {
-      await navigator.clipboard.writeText(fullUrl);
-      showToast(`Đã copy: ${fullUrl}`, 'success');
-    } catch {
-      showToast(fullUrl);
-    }
-  });
-});
-
-// Manual trigger buttons
-document.querySelectorAll('[data-action]').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    const action = btn.getAttribute('data-action');
-    const user = el.playerNameInput.value.trim() || 'Minh Quân 2077';
-    const avatarUrl = el.playerAvatarInput.value.trim();
-    socket?.emit('director:action', { action, user, avatarUrl });
-  });
-});
-
-// Global scene toggles -> broadcast to OBS Overlay
-el.btnAutoLive.addEventListener('click', () => {
-  autoLiveEnabled = !autoLiveEnabled;
-  updateToggleButtons();
-  socket?.emit('director:control', { type: 'autoLive', payload: { enabled: autoLiveEnabled } });
-});
-
-el.btnSfx.addEventListener('click', () => {
-  sfxEnabled = !sfxEnabled;
-  updateToggleButtons();
-  socket?.emit('director:control', { type: 'sfx', payload: { enabled: sfxEnabled } });
-});
-
-el.btnTransparent.addEventListener('click', () => {
-  transparentEnabled = !transparentEnabled;
-  updateToggleButtons();
-  socket?.emit('director:control', { type: 'transparentBg', payload: { enabled: transparentEnabled } });
-});
-
-el.btnRestart.addEventListener('click', () => {
-  socket?.emit('director:control', { type: 'restart' });
-  showToast('Đã phát lệnh Nấu Mẻ Bánh Mới tới OBS Overlay', 'success');
-});
-
-// AI Voice controls -> broadcast to OBS Overlay
-el.btnAiVoice.addEventListener('click', () => {
-  aiVoiceEnabled = !aiVoiceEnabled;
-  updateToggleButtons();
-  socket?.emit('director:control', {
-    type: 'aiVoice',
-    payload: { enabled: aiVoiceEnabled, announce: aiVoiceEnabled }
-  });
-});
-
-el.voiceSelect.addEventListener('change', (e) => {
-  socket?.emit('director:control', {
-    type: 'voiceChange',
-    payload: { voiceName: e.target.value }
-  });
-});
-
-el.btnTestVoice.addEventListener('click', () => {
-  if (!aiVoiceEnabled) {
-    aiVoiceEnabled = true;
-    updateToggleButtons();
-    socket?.emit('director:control', { type: 'aiVoice', payload: { enabled: true, announce: false } });
-  }
-  socket?.emit('director:control', {
-    type: 'speak',
-    payload: {
-      text: 'Chào mừng anh em ghé bếp bánh chưng đêm ba mươi! Bấm thả tim tiếp lửa hoặc đốt pháo đuổi cô hàng xóm ngay nào!',
-      mood: 'excited'
-    }
-  });
-});
-
-function sendCustomSpeech() {
-  const text = el.customSpeechInput.value.trim();
-  if (!text) return;
-  if (!aiVoiceEnabled) {
-    aiVoiceEnabled = true;
-    updateToggleButtons();
-    socket?.emit('director:control', { type: 'aiVoice', payload: { enabled: true, announce: false } });
-  }
-  socket?.emit('director:control', {
-    type: 'speak',
-    payload: { text, mood: 'sarcastic' }
-  });
-  el.customSpeechInput.value = '';
-}
-
-el.btnSpeakCustom.addEventListener('click', sendCustomSpeech);
-el.customSpeechInput.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') {
-    e.preventDefault();
-    sendCustomSpeech();
-  }
-});
-
-el.btnClearLog.addEventListener('click', () => {
-  el.activityLog.innerHTML = '<div class="text-[11px] text-zinc-500 italic">Đã xóa nhật ký. Đang chờ sự kiện mới...</div>';
-});
-
-// Gift map modal fallback (for browsers without Invoker Commands)
-if (!('commandForElement' in HTMLButtonElement.prototype)) {
-  el.btnOpenGiftMap.addEventListener('click', () => el.giftMapDialog.showModal());
-}
-el.btnCloseGiftMap.addEventListener('click', () => el.giftMapDialog.close());
-el.btnCancelGiftMap.addEventListener('click', () => el.giftMapDialog.close());
-
-el.giftMapForm.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const nextCfg = structuredClone(currentGiftConfig || { gifts: {} });
+async function saveGiftConfigFromInputs(successMsg = 'Đã lưu cấu hình quà TikTok') {
+  const nextCfg = structuredClone(giftConfig || { gifts: {} });
   nextCfg.chatCommandsEnabled = el.chkChatCommands.checked;
 
   for (const action of Object.keys(nextCfg.gifts || {})) {
@@ -397,37 +310,358 @@ el.giftMapForm.addEventListener('submit', async (e) => {
     });
     if (!res.ok) throw new Error('Save failed');
     const data = await res.json();
-    renderGiftMapDialog(data.config);
-    el.giftMapDialog.close();
-    showToast('Đã lưu cấu hình ánh xạ quà TikTok', 'success');
+    renderGiftRules(data.config);
+    showToast(successMsg, 'success');
   } catch {
     showToast('Không thể lưu cấu hình quà', 'error');
   }
+}
+
+async function loadVisits() {
+  try {
+    const res = await fetch('/api/visits');
+    if (!res.ok) return;
+    const data = await res.json();
+    const list = data.visits || [];
+    if (list.length === 0) {
+      el.visits.innerHTML = '<div class="hint" style="margin:0;">Chưa có lượt truy cập nào.</div>';
+      return;
+    }
+    el.visits.innerHTML = list
+      .map((v) => {
+        const t = new Date(v.time).toLocaleTimeString('vi-VN', { hour12: false });
+        return `
+          <div class="log-item">
+            <strong style="min-width:110px;">${escapeHtml(v.ip)}</strong>
+            <span style="color:#177245; font-weight:600;">${escapeHtml(v.path)}</span>
+            <span style="color:#6d5136; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1;">${escapeHtml(v.ua)}</span>
+            <span class="log-time">${t}</span>
+          </div>
+        `;
+      })
+      .join('');
+  } catch {
+    el.visits.innerHTML = '<div class="hint" style="margin:0;">Không tải được nhật ký truy cập.</div>';
+  }
+}
+
+async function loadInitialState() {
+  try {
+    const [healthRes, settingsRes, giftRes] = await Promise.all([
+      fetch('/api/health'),
+      fetch('/api/settings'),
+      fetch('/api/gift-map')
+    ]);
+    if (healthRes.ok) {
+      const h = await healthRes.json();
+      updateTikTokStatusUI(h.tiktok);
+      el.aiStatusText.textContent = h.tts?.configured
+        ? `Gemini Server đang sẵn sàng (${h.tts.model}) • API Key được bảo mật trên server.`
+        : 'Chưa gắn GEMINI_API_KEY trong biến môi trường — tự động dùng giọng đọc trình duyệt dự phòng.';
+    }
+    if (settingsRes.ok) {
+      const sData = await settingsRes.json();
+      syncSettingsUI(sData.settings);
+    }
+    if (giftRes.ok) {
+      const gData = await giftRes.json();
+      renderGiftRules(gData.config);
+    }
+  } catch {
+    el.aiStatusText.textContent = 'Không kết nối được API máy chủ.';
+  }
+  loadVisits();
+}
+
+// 1. Connect / Disconnect TikTok
+el.connectForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const username = el.usernameInput.value.trim().replace(/^@+/, '');
+  const sessionId = el.sessionInput.value.trim();
+  if (!username) {
+    showToast('Vui lòng nhập Username TikTok', 'error');
+    el.usernameInput.focus();
+    return;
+  }
+  el.btnConnect.disabled = true;
+  el.btnConnect.textContent = 'Đang nối...';
+
+  socket?.emit('tiktok:connect', { username, sessionId }, (resp) => {
+    el.btnConnect.disabled = false;
+    el.btnConnect.textContent = 'Kết nối LIVE';
+    if (resp?.ok) {
+      showToast(`Đã kết nối tới phòng Live @${username}`, 'success');
+      appendLog({ user: 'TikTok LIVE', badge: 'CONNECTED', message: `Đã kết nối phòng @${username}` });
+    } else {
+      showToast(resp?.error || 'Không thể kết nối phòng Live', 'error');
+      appendLog({ user: 'TikTok LIVE', badge: 'ERROR', message: resp?.error || 'Kết nối thất bại' });
+    }
+  });
 });
 
-// Socket listeners
+el.btnDisconnect.addEventListener('click', () => {
+  socket?.emit('tiktok:disconnect', () => {
+    showToast('Đã ngắt kết nối TikTok LIVE');
+  });
+});
+
+// Copy OBS links
+document.querySelectorAll('[data-copy-path]').forEach((btn) => {
+  btn.addEventListener('click', async () => {
+    const url = `${window.location.origin}${btn.getAttribute('data-copy-path')}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast(`Đã copy: ${url}`, 'success');
+    } catch {
+      showToast(url);
+    }
+  });
+});
+
+el.btnRestartRound.addEventListener('click', () => {
+  socket?.emit('director:control', { type: 'restart' });
+  showToast('Đã phát lệnh Nấu mẻ bánh mới', 'success');
+});
+
+// 2. Bot & Quick triggers
+el.btnAutoLive.addEventListener('click', () => {
+  const next = !(stageSettings?.autoLive);
+  pushSettingsPatch({ autoLive: next });
+});
+
+el.botSpeedSelect.addEventListener('change', (e) => {
+  pushSettingsPatch({ botSpeed: e.target.value });
+});
+
+document.querySelectorAll('[data-action]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const action = btn.getAttribute('data-action');
+    const user = el.playerNameInput.value.trim() || 'Minh Quân 2077';
+    const avatarUrl = el.playerAvatarInput.value.trim();
+    socket?.emit('director:action', { action, user, avatarUrl });
+  });
+});
+
+// 3. AI Voice controls
+el.btnAiVoice.addEventListener('click', () => {
+  const next = !(stageSettings?.aiVoiceEnabled);
+  pushSettingsPatch({ aiVoiceEnabled: next });
+  if (next) {
+    socket?.emit('director:control', { type: 'aiVoice', payload: { enabled: true, announce: true } });
+  }
+});
+
+el.voiceSelect.addEventListener('change', (e) => {
+  pushSettingsPatch({ voiceName: e.target.value });
+});
+
+function triggerSpeak(text, mood = 'sarcastic') {
+  if (!text) return;
+  if (!stageSettings?.aiVoiceEnabled) {
+    pushSettingsPatch({ aiVoiceEnabled: true });
+  }
+  socket?.emit('director:control', { type: 'speak', payload: { text, mood } });
+}
+
+el.btnSpeakCustom.addEventListener('click', () => {
+  const txt = el.customSpeechInput.value.trim();
+  if (!txt) return;
+  triggerSpeak(txt, 'sarcastic');
+  el.customSpeechInput.value = '';
+});
+
+el.customSpeechInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    const txt = el.customSpeechInput.value.trim();
+    if (!txt) return;
+    triggerSpeak(txt, 'sarcastic');
+    el.customSpeechInput.value = '';
+  }
+});
+
+document.querySelectorAll('[data-preset-speech]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    triggerSpeak(btn.getAttribute('data-preset-speech'), 'excited');
+  });
+});
+
+// 4. Stage settings
+el.transparentBgSelect.addEventListener('change', (e) => {
+  pushSettingsPatch({ transparentBg: e.target.value === 'true' });
+});
+el.petalLevelSelect.addEventListener('change', (e) => {
+  pushSettingsPatch({ petalLevel: e.target.value });
+});
+el.roundDurationSelect.addEventListener('change', (e) => {
+  pushSettingsPatch({ roundDuration: Number(e.target.value) });
+});
+el.maxDefendersSelect.addEventListener('change', (e) => {
+  pushSettingsPatch({ maxDefenders: Number(e.target.value) });
+});
+el.chkSfxEnabled.addEventListener('change', (e) => {
+  pushSettingsPatch({ sfxEnabled: e.target.checked });
+});
+el.chkAutoRestart.addEventListener('change', (e) => {
+  pushSettingsPatch({ autoRestart: e.target.checked });
+});
+el.chkChatCommands.addEventListener('change', () => {
+  saveGiftConfigFromInputs('Đã cập nhật chế độ lệnh chat');
+});
+el.sfxVolumeRange.addEventListener('input', (e) => {
+  const val = Number(e.target.value);
+  el.sfxVolumeVal.textContent = `${val}%`;
+  pushSettingsPatch({ sfxVolume: val });
+});
+el.voiceVolumeRange.addEventListener('input', (e) => {
+  const val = Number(e.target.value);
+  el.voiceVolumeVal.textContent = `${val}%`;
+  pushSettingsPatch({ voiceVolume: val });
+});
+
+el.chkShowComments.addEventListener('change', (e) => {
+  pushSettingsPatch({ showComments: e.target.checked });
+});
+el.chkShowGiftToasts.addEventListener('change', (e) => {
+  pushSettingsPatch({ showGiftToasts: e.target.checked });
+});
+el.chkShowAiCaption.addEventListener('change', (e) => {
+  pushSettingsPatch({ showAiCaption: e.target.checked });
+});
+el.chkShowSpotlight.addEventListener('change', (e) => {
+  pushSettingsPatch({ showSpotlight: e.target.checked });
+});
+
+el.btnResetStage.addEventListener('click', async () => {
+  const res = await fetch('/api/settings/reset', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ scope: 'all' })
+  });
+  if (res.ok) {
+    const data = await res.json();
+    syncSettingsUI(data.settings);
+    showToast('Đã khôi phục cài đặt sân khấu mặc định', 'success');
+  }
+});
+
+// 5. Layout controls (realtime)
+buildLayoutControls();
+
+el.layoutControlsContainer.addEventListener('input', (e) => {
+  const target = e.target;
+  const spec = target?.getAttribute?.('data-layout-input');
+  if (!spec) return;
+  const [groupKey, axis] = spec.split('.');
+  const val = Number(target.value);
+  const label = el.layoutControlsContainer.querySelector(`[data-layout-val="${spec}"]`);
+  if (label) label.textContent = `${axis !== 'scale' && val > 0 ? '+' : ''}${val}%`;
+
+  const currentBox = stageSettings?.layout?.[groupKey] || { x: 0, y: 0, scale: 100 };
+  const nextLayout = {
+    ...(stageSettings?.layout || {}),
+    [groupKey]: { ...currentBox, [axis]: val }
+  };
+  clearTimeout(layoutDebounce);
+  layoutDebounce = setTimeout(() => {
+    pushSettingsPatch({ layout: nextLayout });
+  }, 16);
+});
+
+el.layoutControlsContainer.addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-reset-layout]');
+  if (!btn) return;
+  const key = btn.getAttribute('data-reset-layout');
+  const res = await fetch('/api/settings/reset', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ scope: 'layout', key })
+  });
+  if (res.ok) {
+    const data = await res.json();
+    syncSettingsUI(data.settings);
+  }
+});
+
+el.btnResetAllLayout.addEventListener('click', async () => {
+  const res = await fetch('/api/settings/reset', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ scope: 'layout' })
+  });
+  if (res.ok) {
+    const data = await res.json();
+    syncSettingsUI(data.settings);
+    showToast('Đã đưa vị trí & cỡ các bảng về mặc định', 'success');
+  }
+});
+
+// 6. Gift map controls
+el.btnSaveGiftMap.addEventListener('click', () => saveGiftConfigFromInputs());
+
+el.btnResetGiftMap.addEventListener('click', async () => {
+  const res = await fetch('/api/gift-map', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({})
+  });
+  if (res.ok) {
+    const data = await res.json();
+    renderGiftRules(data.config);
+    showToast('Đã khôi phục bảng quà mặc định', 'success');
+  }
+});
+
+el.btnQuickAssignGift.addEventListener('click', () => {
+  const name = el.quickGiftName.value.trim().toLowerCase();
+  const action = el.quickGiftAction.value;
+  if (!name) {
+    showToast('Nhập tên món quà cần gán', 'error');
+    el.quickGiftName.focus();
+    return;
+  }
+  const input = el.giftRulesContainer.querySelector(`[data-gift-names="${action}"]`);
+  if (input) {
+    const existing = input.value
+      .split(',')
+      .map((v) => v.trim().toLowerCase())
+      .filter(Boolean);
+    if (!existing.includes(name)) existing.push(name);
+    input.value = existing.join(', ');
+  }
+  el.quickGiftName.value = '';
+  saveGiftConfigFromInputs(`Đã gán "${name}" → ${ACTION_LABELS[action] || action}`);
+});
+
+// 7 & 8. Logs & Visits
+el.btnClearLog.addEventListener('click', () => {
+  el.log.innerHTML = '<div class="hint" style="margin:0;">Đã xóa nhật ký. Đang chờ sự kiện mới...</div>';
+});
+
+el.btnRefreshVisits.addEventListener('click', loadVisits);
+
+// Socket events
 if (socket) {
   socket.on('tiktok:status', updateTikTokStatusUI);
-  socket.on('gift:config', renderGiftMapDialog);
+  socket.on('stage:settings', syncSettingsUI);
+  socket.on('gift:config', renderGiftRules);
 
   socket.on('game:state_sync', (t) => {
     if (!t) return;
     const m = Math.floor(t.timeLeft / 60);
     const s = Math.floor(t.timeLeft % 60);
-    el.syncTimer.textContent = `0${m}:${s < 10 ? '0' : ''}${s} • ${Math.floor(t.cookProgress)}% chín`;
+    el.syncTimer.textContent = `0${m}:${s < 10 ? '0' : ''}${s} • ${Math.floor(t.cookProgress)}%`;
     el.syncHp.textContent = `${Math.ceil(t.potHp)} HP`;
     el.syncMvp.textContent = t.topDonor || 'Chưa có';
-    el.totalCoins.textContent = (t.totalCoins || 0).toLocaleString('vi-VN');
+    el.totalCoins.textContent = `${(t.totalCoins || 0).toLocaleString('vi-VN')} Xu`;
   });
 
   socket.on('game:action', (evt) => {
     if (!evt) return;
-    const isChaos = ['auntie', 'boss_kpi', 'mecha_nian'].includes(evt.action);
     appendLog({
       user: evt.user,
       avatarUrl: evt.avatarUrl,
       badge: evt.source === 'tiktok' ? 'TIKTOK' : 'STUDIO',
-      badgeColor: isChaos ? 'text-rose-400' : 'text-emerald-400',
       message: `${ACTION_LABELS[evt.action] || evt.action}${evt.giftName ? ` • ${evt.giftName}` : ''}`
     });
   });
@@ -438,11 +672,9 @@ if (socket) {
       user: evt.user,
       avatarUrl: evt.avatarUrl,
       badge: 'CHAT',
-      badgeColor: 'text-sky-400',
       message: evt.text
     });
   });
 }
 
-updateToggleButtons();
-loadHealthAndGiftConfig();
+loadInitialState();

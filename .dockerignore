@@ -3,3 +3,4 @@ node_modules
 .git
 reference
 server/config/gift-map.local.json
+server/config/stage-settings.local.json

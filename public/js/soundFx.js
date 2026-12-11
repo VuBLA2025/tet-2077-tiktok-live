@@ -3,11 +3,28 @@ export class SoundFXController {
     this.enabled = false;
     this.muted = false;
     this.ready = false;
+    this.volumePct = 80;
     this.drum = null;
     this.crackle = null;
     this.chime = null;
     this.bass = null;
     this.onChange = null;
+  }
+
+  applyVolume() {
+    if (!this.ready || typeof window.Tone === 'undefined') return;
+    const pct = Math.max(0, Math.min(100, this.volumePct));
+    const db = pct <= 0 ? -60 : 20 * Math.log10(pct / 100);
+    try {
+      window.Tone.Destination.volume.value = db;
+    } catch {}
+  }
+
+  setVolume(pct) {
+    const num = Number(pct);
+    if (!Number.isFinite(num)) return;
+    this.volumePct = Math.max(0, Math.min(100, num));
+    this.applyVolume();
   }
 
   async init() {
@@ -41,6 +58,7 @@ export class SoundFXController {
       this.bass.volume.value = -12;
 
       this.ready = true;
+      this.applyVolume();
     } catch {
       // Ignore autoplay blocks until next user gesture
     }
