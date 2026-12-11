@@ -1,7 +1,7 @@
-import { pickAvatarColor, resolveSafeAvatarSrc } from './avatarCache.js?v=4';
-import { SoundFXController } from './soundFx.js?v=4';
-import { AIVoiceController } from './aiVoice.js?v=4';
-import { TetBanhChungGame } from './gameEngine.js?v=4';
+import { pickAvatarColor, resolveSafeAvatarSrc } from './avatarCache.js?v=5';
+import { SoundFXController } from './soundFx.js?v=5';
+import { AIVoiceController } from './aiVoice.js?v=5';
+import { TetBanhChungGame } from './gameEngine.js?v=5';
 
 const params = new URLSearchParams(window.location.search);
 const isPreview = params.get('preview') === '1';
@@ -13,6 +13,10 @@ const showChatQuery = params.get('chat') === '1';
 const hasAutoParam = params.has('auto');
 const startAutoQuery = params.get('auto') === '1';
 const safeTopPct = Math.max(0, Math.min(35, Number(params.get('safeTop') || 0)));
+
+if (isTransparentQuery) {
+  document.body.classList.add('is-transparent');
+}
 
 const stageContainer = document.getElementById('stageContainer');
 const canvas = document.getElementById('gameCanvas');
@@ -99,6 +103,7 @@ function applyStageSettings(raw) {
     autoLive: effectiveAuto
   });
 
+  document.body.classList.toggle('is-transparent', effectiveTransparent);
   vignetteLayer.classList.toggle('hidden', effectiveTransparent);
   liveChatFeed.classList.toggle('hidden', !effectiveShowComments);
   if (!effectiveShowComments) {

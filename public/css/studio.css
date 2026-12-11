@@ -26,8 +26,22 @@ html, body {
   width: 100vw;
   height: 100vh;
   overflow: hidden;
-  background: transparent;
+  background-color: #070508;
+  background-image:
+    radial-gradient(circle at 50% 42%, rgba(124, 24, 24, 0.28) 0%, rgba(18, 9, 12, 0.92) 52%, #050508 100%);
   color: #f3f4f6;
+}
+
+.overlay-body.is-transparent {
+  background: transparent !important;
+  background-image: none !important;
+}
+
+.overlay-body:not(.is-transparent) #stageContainer {
+  box-shadow:
+    0 0 0 1px rgba(245, 194, 107, 0.22),
+    0 24px 70px rgba(0, 0, 0, 0.88),
+    0 0 48px rgba(185, 28, 28, 0.16);
 }
 
 /* Khung điện thoại chuẩn TikTok Live 9:16 cho preview */
@@ -62,10 +76,10 @@ canvas {
 }
 
 .tk-glass {
-  background: rgba(12, 13, 18, 0.52);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: linear-gradient(145deg, rgba(22, 11, 14, 0.68), rgba(10, 10, 16, 0.62));
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(245, 194, 107, 0.22);
 }
 
 .chat-fade-mask {
