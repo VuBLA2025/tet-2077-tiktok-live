@@ -5,7 +5,18 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const LOCAL_SETTINGS_PATH = path.join(__dirname, 'stage-settings.local.json');
 
-const ALLOWED_VOICES = new Set(['Fenrir', 'Puck', 'Aoede', 'Kore', 'Sulafat']);
+const ALLOWED_VOICES = new Set([
+  'hoaimy',
+  'hoaimy_slow',
+  'namminh',
+  'ava',
+  'emma',
+  'Fenrir',
+  'Puck',
+  'Aoede',
+  'Kore',
+  'Sulafat'
+]);
 const ALLOWED_PETAL_LEVELS = new Set(['off', 'low', 'medium', 'high']);
 const ALLOWED_BOT_SPEEDS = new Set(['slow', 'medium', 'fast']);
 
@@ -19,7 +30,7 @@ export const DEFAULT_STAGE_SETTINGS = {
   sfxEnabled: false,
   sfxVolume: 80,
   aiVoiceEnabled: false,
-  voiceName: 'Fenrir',
+  voiceName: 'hoaimy',
   voiceVolume: 95,
   autoRestart: true,
   showComments: false,

@@ -1,4 +1,4 @@
-import { pickAvatarColor, resolveSafeAvatarSrc } from './avatarCache.js?v=3';
+import { pickAvatarColor, resolveSafeAvatarSrc } from './avatarCache.js?v=4';
 
 const socket = typeof window.io === 'function' ? window.io() : null;
 
@@ -214,7 +214,7 @@ function syncSettingsUI(s) {
   // AI Voice card
   el.btnAiVoice.className = s.aiVoiceEnabled ? 'btn-mint' : 'btn-sand';
   el.btnAiVoice.textContent = s.aiVoiceEnabled ? 'Đang bật' : 'Đang tắt';
-  el.voiceSelect.value = s.voiceName || 'Fenrir';
+  el.voiceSelect.value = s.voiceName || 'hoaimy';
 
   // Stage card
   el.transparentBgSelect.value = s.transparentBg ? 'true' : 'false';
@@ -355,9 +355,9 @@ async function loadInitialState() {
     if (healthRes.ok) {
       const h = await healthRes.json();
       updateTikTokStatusUI(h.tiktok);
-      el.aiStatusText.textContent = h.tts?.configured
-        ? `Gemini Server đang sẵn sàng (${h.tts.model}) • API Key được bảo mật trên server.`
-        : 'Chưa gắn GEMINI_API_KEY trong biến môi trường — tự động dùng giọng đọc trình duyệt dự phòng.';
+      el.aiStatusText.textContent = h.tts?.geminiConfigured
+        ? `Sẵn sàng giọng Nữ HoaiMy / NamMinh (miễn phí) & Gemini TTS (${h.tts.model}).`
+        : 'Sẵn sàng giọng Nữ HoaiMy, NamMinh, Ava, Emma (miễn phí, không cần API Key).';
     }
     if (settingsRes.ok) {
       const sData = await settingsRes.json();

@@ -140,8 +140,10 @@ app.post('/api/tts', async (req, res) => {
     ok: true,
     audioBase64: result.audioBase64,
     mimeType: result.mimeType,
+    engine: result.engine,
     model: result.model,
-    voiceName: result.voiceName
+    voiceName: result.voiceName,
+    voiceLabel: result.voiceLabel
   });
 });
 

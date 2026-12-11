@@ -46,7 +46,7 @@ export class AIVoiceController {
   constructor({ muted = false, onCaptionShow = null, onCaptionHide = null, onStatusChange = null } = {}) {
     this.enabled = false;
     this.muted = Boolean(muted);
-    this.voiceName = 'Fenrir';
+    this.voiceName = 'hoaimy';
     this.volume = 0.95;
     this.queue = [];
     this.isProcessing = false;
@@ -151,13 +151,13 @@ export class AIVoiceController {
     this.onStatusChange?.('Đang tạo giọng nói Gemini AI...', true);
 
     try {
-      const audioUrl = await this.fetchServerTTS(item.text, item.mood);
+      const { audioUrl, voiceLabel } = await this.fetchServerTTS(item.text, item.mood);
       if (!this.enabled) {
         URL.revokeObjectURL(audioUrl);
         return;
       }
       this.onStatusChange?.('MC AI đang nói trên sóng...', true);
-      this.onCaptionShow?.(item.text, `GEMINI • ${this.voiceName.toUpperCase()}`);
+      this.onCaptionShow?.(item.text, voiceLabel || this.voiceName.toUpperCase());
       await this.playAudioUrl(audioUrl);
       URL.revokeObjectURL(audioUrl);
     } catch {
@@ -191,7 +191,7 @@ export class AIVoiceController {
       throw new Error(result?.reason || 'Missing audio payload');
     }
 
-    const mimeType = String(result.mimeType || 'audio/wav').toLowerCase();
+    const mimeType = String(result.mimeType || 'audio/mpeg').toLowerCase();
     const rawBuffer = base64ToArrayBuffer(result.audioBase64);
 
     let blob;
@@ -203,7 +203,10 @@ export class AIVoiceController {
     } else {
       blob = new Blob([rawBuffer], { type: mimeType });
     }
-    return URL.createObjectURL(blob);
+    return {
+      audioUrl: URL.createObjectURL(blob),
+      voiceLabel: result.voiceLabel || this.voiceName.toUpperCase()
+    };
   }
 
   playAudioUrl(url) {

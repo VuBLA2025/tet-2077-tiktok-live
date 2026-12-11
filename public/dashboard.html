@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/control-panel.css?v=3">
+  <link rel="stylesheet" href="/css/control-panel.css?v=4">
 </head>
 <body>
   <div id="toastRegion" role="region" aria-label="Thông báo" aria-live="polite" class="toast-region"></div>
@@ -150,11 +150,20 @@
         <div class="field">
           <label for="voiceSelect">Chọn giọng đọc</label>
           <select id="voiceSelect">
-            <option value="Fenrir">Fenrir — MC Hào Hứng (mặc định)</option>
-            <option value="Puck">Puck — Trẻ Trung, Cà Khịa</option>
-            <option value="Aoede">Aoede — Duyên Dáng, Tự Nhiên</option>
-            <option value="Kore">Kore — Sắc Sảo, Dứt Khoát</option>
-            <option value="Sulafat">Sulafat — Trầm Ấm, Đêm 30</option>
+            <optgroup label="Giọng đọc Việt &amp; Đa ngôn ngữ (Miễn phí)">
+              <option value="hoaimy" selected>Nữ HoaiMy (mặc định)</option>
+              <option value="hoaimy_slow">Nữ HoaiMy chậm rãi</option>
+              <option value="namminh">Nam NamMinh trầm ấm</option>
+              <option value="ava">Nữ Ava (đa ngôn ngữ, tự nhiên)</option>
+              <option value="emma">Nữ Emma (đa ngôn ngữ, mềm)</option>
+            </optgroup>
+            <optgroup label="Gemini AI (tuỳ chọn khi có API Key)">
+              <option value="Fenrir">Gemini Fenrir (MC Hào Hứng)</option>
+              <option value="Puck">Gemini Puck (Trẻ Trung, Cà Khịa)</option>
+              <option value="Aoede">Gemini Aoede (Duyên Dáng, Tự Nhiên)</option>
+              <option value="Kore">Gemini Kore (Sắc Sảo, Dứt Khoát)</option>
+              <option value="Sulafat">Gemini Sulafat (Trầm Ấm, Đêm 30)</option>
+            </optgroup>
           </select>
         </div>
         <div class="field">
@@ -346,6 +355,6 @@
     </section>
   </main>
 
-  <script type="module" src="/js/dashboard.js?v=3"></script></script>
+  <script type="module" src="/js/dashboard.js?v=4"></script></script>
 </body>
 </html>
