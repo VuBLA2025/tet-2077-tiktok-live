@@ -1,7 +1,7 @@
-import { pickAvatarColor, resolveSafeAvatarSrc } from './avatarCache.js?v=6';
-import { SoundFXController } from './soundFx.js?v=6';
-import { AIVoiceController } from './aiVoice.js?v=6';
-import { TetBanhChungGame } from './gameEngine.js?v=6';
+import { pickAvatarColor, resolveSafeAvatarSrc } from './avatarCache.js?v=7';
+import { SoundFXController } from './soundFx.js?v=7';
+import { AIVoiceController } from './aiVoice.js?v=7';
+import { TetBanhChungGame } from './gameEngine.js?v=7';
 
 const params = new URLSearchParams(window.location.search);
 const isPreview = params.get('preview') === '1';
@@ -25,8 +25,10 @@ const hudTopBar = document.getElementById('hudTopBar');
 const leaderboardBox = document.getElementById('leaderboardBox');
 const leaderboardList = document.getElementById('leaderboardList');
 const leaderboardTotalCoins = document.getElementById('leaderboardTotalCoins');
-const giftLegendBox = document.getElementById('giftLegendBox');
-const giftLegendGrid = document.getElementById('giftLegendGrid');
+const giftGuardBox = document.getElementById('giftGuardBox');
+const giftGuardList = document.getElementById('giftGuardList');
+const giftAttackBox = document.getElementById('giftAttackBox');
+const giftAttackList = document.getElementById('giftAttackList');
 const aiCaptionBox = document.getElementById('aiCaptionBox');
 const aiCaptionText = document.getElementById('aiCaptionText');
 const aiEngineTag = document.getElementById('aiEngineTag');
@@ -54,7 +56,8 @@ let currentSettings = {
     toast: { x: 0, y: 0, scale: 100 },
     chat: { x: 0, y: 0, scale: 100 },
     leaderboard: { x: 0, y: 0, scale: 100 },
-    legend: { x: 0, y: 0, scale: 100 }
+    guardLegend: { x: 0, y: 0, scale: 100 },
+    attackLegend: { x: 0, y: 0, scale: 100 }
   }
 };
 
@@ -64,15 +67,18 @@ if (safeTopPct > 0) {
   aiCaptionBox.style.top = `calc(${safeTopPct}% + 94px)`;
 }
 
-const GIFT_LEGEND_ITEMS = [
-  { action: 'like', effect: 'Tiếp Củi', icon: '🔥', side: 'guard', defaultGift: 'Thả Tim', defaultCoins: 0 },
-  { action: 'firecracker', effect: 'Pháo Đỏ', icon: '🧨', side: 'guard', defaultGift: 'Rose', defaultCoins: 1 },
-  { action: 'lion', effect: 'Múa Lân', img: '/assets/summon-lion.webp?v=5', side: 'guard', defaultGift: 'Doughnut', defaultCoins: 10 },
-  { action: 'carp', effect: 'Cá Chép', img: '/assets/summon-carp.webp?v=5', side: 'guard', defaultGift: 'Money Gun', defaultCoins: 99 },
-  { action: 'fireworks', effect: 'Giao Thừa', icon: '🎆', side: 'guard', defaultGift: 'Galaxy', defaultCoins: 500 },
-  { action: 'auntie', effect: 'Hàng Xóm', img: '/assets/boss-auntie.webp?v=5', side: 'chaos', defaultGift: 'Rosa', defaultCoins: 15 },
-  { action: 'boss_kpi', effect: 'Sếp KPI', img: '/assets/boss-kpi.webp?v=5', side: 'chaos', defaultGift: 'Sunglasses', defaultCoins: 30 },
-  { action: 'mecha_nian', effect: 'Quái Niên', img: '/assets/boss-mecha-nian.webp?v=5', side: 'chaos', defaultGift: 'Bear', defaultCoins: 99 }
+const GUARD_LEGEND_ITEMS = [
+  { action: 'firecracker', effect: 'Pháo Đỏ', icon: '🧨', defaultGift: 'Rose', defaultCoins: 1 },
+  { action: 'lion', effect: 'Múa Lân', img: '/assets/summon-lion.webp?v=5', defaultGift: 'Doughnut', defaultCoins: 10 },
+  { action: 'carp', effect: 'Cá Chép', img: '/assets/summon-carp.webp?v=5', defaultGift: 'Money Gun', defaultCoins: 99 },
+  { action: 'fireworks', effect: 'Giao Thừa', icon: '🎆', defaultGift: 'Galaxy', defaultCoins: 500 }
+];
+
+const ATTACK_LEGEND_ITEMS = [
+  { action: 'traffic_rush', effect: 'Bão Kẹt Xe', img: '/assets/enemy-traffic.webp?v=5', defaultGift: 'Finger Heart', defaultCoins: 1 },
+  { action: 'auntie', effect: 'Cô Hàng Xóm', img: '/assets/boss-auntie.webp?v=5', defaultGift: 'Rosa', defaultCoins: 15 },
+  { action: 'boss_kpi', effect: 'Sếp KPI', img: '/assets/boss-kpi.webp?v=5', defaultGift: 'Sunglasses', defaultCoins: 30 },
+  { action: 'mecha_nian', effect: 'Quái Niên', img: '/assets/boss-mecha-nian.webp?v=5', defaultGift: 'Mishka Bear', defaultCoins: 99 }
 ];
 
 function formatGiftTrigger(str) {
@@ -83,32 +89,40 @@ function formatGiftTrigger(str) {
     .join(' ');
 }
 
-function renderGiftLegend(config = null) {
-  if (!giftLegendGrid) return;
-  const rules = config?.gifts || {};
-  giftLegendGrid.innerHTML = GIFT_LEGEND_ITEMS.map((item) => {
-    const rule = rules[item.action];
-    const coins = Number.isFinite(Number(rule?.minDiamonds)) ? Number(rule.minDiamonds) : item.defaultCoins;
-    const rawGiftName = Array.isArray(rule?.names) && rule.names.length > 0 ? rule.names[0] : item.defaultGift;
-    const giftName = item.action === 'like' ? 'Thả Tim' : formatGiftTrigger(rawGiftName);
-    const coinLabel = coins <= 0 ? 'Free' : `${coins} Xu`;
-    const cardCls = item.side === 'chaos' ? 'gift-card-chaos' : 'gift-card-guard';
-    const coinCls = item.side === 'chaos' ? 'text-rose-300' : 'text-amber-300';
-    const mediaHtml = item.img
-      ? `<img src="${item.img}" alt="${escapeHtml(item.effect)}" class="w-5 h-5 object-contain flex-shrink-0">`
-      : `<span class="w-5 h-5 flex items-center justify-center text-sm leading-none flex-shrink-0">${item.icon}</span>`;
+function buildGiftRowHtml(item, rules, isAttack) {
+  const rule = rules[item.action];
+  const coins = Number.isFinite(Number(rule?.minDiamonds)) ? Number(rule.minDiamonds) : item.defaultCoins;
+  const rawGiftName = Array.isArray(rule?.names) && rule.names.length > 0 ? rule.names[0] : item.defaultGift;
+  const giftName = formatGiftTrigger(rawGiftName);
+  const coinLabel = `${coins} Xu`;
+  const rowCls = isAttack ? 'gift-row-attack' : 'gift-row-guard';
+  const pillStyle = isAttack
+    ? 'bg-rose-500/20 text-rose-200 border border-rose-400/35'
+    : 'bg-amber-400/20 text-amber-200 border border-amber-300/35';
+  const mediaHtml = item.img
+    ? `<img src="${item.img}" alt="${escapeHtml(item.effect)}" class="w-5 h-5 object-contain flex-shrink-0">`
+    : `<span class="w-5 h-5 flex items-center justify-center text-sm leading-none flex-shrink-0">${item.icon}</span>`;
 
-    return `
-      <div class="gift-card ${cardCls}">
-        ${mediaHtml}
-        <div class="min-w-0 flex-1 leading-tight">
-          <div class="text-[8.5px] font-bold text-white truncate">${escapeHtml(item.effect)}</div>
-          <div class="text-[7.5px] text-zinc-300 truncate">${escapeHtml(giftName)}</div>
-          <div class="text-[7.5px] font-mono font-bold ${coinCls} truncate">${escapeHtml(coinLabel)}</div>
-        </div>
+  return `
+    <div class="gift-row ${rowCls}">
+      ${mediaHtml}
+      <div class="min-w-0 flex-1 leading-[1.12]">
+        <div class="text-[8.8px] font-bold text-white truncate">${escapeHtml(item.effect)}</div>
+        <div class="text-[7.5px] text-zinc-300/90 truncate">${escapeHtml(giftName)}</div>
       </div>
-    `;
-  }).join('');
+      <span class="gift-xu-pill ${pillStyle}">${escapeHtml(coinLabel)}</span>
+    </div>
+  `;
+}
+
+function renderGiftLegend(config = null) {
+  const rules = config?.gifts || {};
+  if (giftGuardList) {
+    giftGuardList.innerHTML = GUARD_LEGEND_ITEMS.map((item) => buildGiftRowHtml(item, rules, false)).join('');
+  }
+  if (giftAttackList) {
+    giftAttackList.innerHTML = ATTACK_LEGEND_ITEMS.map((item) => buildGiftRowHtml(item, rules, true)).join('');
+  }
 }
 
 function renderLeaderboard(topDonors = [], totalCoins = 0) {
@@ -207,11 +221,14 @@ function applyStageSettings(raw) {
   if (leaderboardBox) {
     leaderboardBox.classList.toggle('hidden', currentSettings.showLeaderboard === false);
   }
-  if (giftLegendBox) {
-    giftLegendBox.classList.toggle('hidden', !showLegend);
+  if (giftGuardBox) {
+    giftGuardBox.classList.toggle('hidden', !showLegend);
   }
-  giftToastContainer.style.bottom = showLegend ? '122px' : '24px';
-  liveChatFeed.style.bottom = showLegend ? '122px' : '24px';
+  if (giftAttackBox) {
+    giftAttackBox.classList.toggle('hidden', !showLegend);
+  }
+  giftToastContainer.style.bottom = showLegend ? '154px' : '24px';
+  liveChatFeed.style.bottom = showLegend ? '154px' : '24px';
 
   giftToastContainer.classList.toggle('hidden', currentSettings.showGiftToasts === false);
 
@@ -232,7 +249,8 @@ function applyStageSettings(raw) {
   applyBoxTransform(aiCaptionBox, layout.caption, 'top right');
   applyBoxTransform(giftToastContainer, layout.toast, 'bottom left');
   applyBoxTransform(liveChatFeed, layout.chat, 'bottom left');
-  applyBoxTransform(giftLegendBox, layout.legend, 'bottom center');
+  applyBoxTransform(giftGuardBox, layout.guardLegend, 'bottom left');
+  applyBoxTransform(giftAttackBox, layout.attackLegend, 'bottom right');
 }
 
 function addLiveChat({ user, avatarUrl = '', text, isHost = false }) {

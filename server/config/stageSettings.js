@@ -45,7 +45,8 @@ export const DEFAULT_STAGE_SETTINGS = {
     toast: { x: 0, y: 0, scale: 100 },
     chat: { x: 0, y: 0, scale: 100 },
     leaderboard: { x: 0, y: 0, scale: 100 },
-    legend: { x: 0, y: 0, scale: 100 }
+    guardLegend: { x: 0, y: 0, scale: 100 },
+    attackLegend: { x: 0, y: 0, scale: 100 }
   }
 };
 

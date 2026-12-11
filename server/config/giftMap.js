@@ -13,7 +13,8 @@ export const ACTION_META = {
   fireworks: { label: 'Pháo Hoa Giao Thừa', side: 'guard', defaultCoins: 500 },
   auntie: { label: 'Cô Hàng Xóm', side: 'chaos', defaultCoins: 15 },
   boss_kpi: { label: 'Sếp Giao KPI', side: 'chaos', defaultCoins: 30 },
-  mecha_nian: { label: 'Quái Niên Thép', side: 'chaos', defaultCoins: 99 }
+  mecha_nian: { label: 'Quái Niên Thép', side: 'chaos', defaultCoins: 99 },
+  traffic_rush: { label: 'Bão Kẹt Xe', side: 'chaos', defaultCoins: 1 }
 };
 
 export const DEFAULT_GIFT_CONFIG = {
@@ -28,14 +29,21 @@ export const DEFAULT_GIFT_CONFIG = {
     '!cohangxom': 'auntie',
     '!sep': 'boss_kpi',
     '!kpi': 'boss_kpi',
-    '!quainien': 'mecha_nian'
+    '!quainien': 'mecha_nian',
+    '!ketxe': 'traffic_rush'
   },
   gifts: {
     firecracker: {
-      names: ['rose', 'tiktok', 'gg', 'ice cream cone', 'finger heart', 'hoa hồng', 'heart'],
+      names: ['rose', 'tiktok', 'hoa hồng', 'heart'],
       giftIds: [],
       minDiamonds: 1,
       side: 'guard'
+    },
+    traffic_rush: {
+      names: ['finger heart', 'gg', 'ice cream cone', 'kẹt xe'],
+      giftIds: [],
+      minDiamonds: 1,
+      side: 'chaos'
     },
     lion: {
       names: ['doughnut', 'paper crane', 'hand heart', 'perfume', 'bánh rán', 'panda'],

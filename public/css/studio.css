@@ -127,23 +127,43 @@ canvas {
   color: #1c0f06;
 }
 
-.gift-card {
+.gift-panel-guard {
+  background: linear-gradient(155deg, rgba(10, 36, 26, 0.72), rgba(10, 11, 16, 0.76));
+  border: 1px solid rgba(52, 211, 153, 0.36);
+}
+
+.gift-panel-attack {
+  background: linear-gradient(155deg, rgba(48, 12, 22, 0.74), rgba(10, 11, 16, 0.76));
+  border: 1px solid rgba(251, 113, 133, 0.38);
+}
+
+.gift-row {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 3.5px 4.5px;
-  border-radius: 9px;
+  gap: 5px;
+  padding: 2.5px 5px;
+  border-radius: 8px;
   min-width: 0;
 }
 
-.gift-card-guard {
-  background: linear-gradient(145deg, rgba(16, 48, 34, 0.56), rgba(14, 16, 22, 0.72));
-  border: 1px solid rgba(52, 211, 153, 0.28);
+.gift-row-guard {
+  background: rgba(16, 185, 129, 0.09);
+  border: 1px solid rgba(52, 211, 153, 0.18);
 }
 
-.gift-card-chaos {
-  background: linear-gradient(145deg, rgba(64, 16, 28, 0.58), rgba(14, 16, 22, 0.72));
-  border: 1px solid rgba(251, 113, 133, 0.32);
+.gift-row-attack {
+  background: rgba(244, 63, 94, 0.1);
+  border: 1px solid rgba(251, 113, 133, 0.2);
+}
+
+.gift-xu-pill {
+  font-family: 'Inter', monospace;
+  font-size: 8px;
+  font-weight: 700;
+  padding: 1.5px 4.5px;
+  border-radius: 99px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .chat-fade-mask {

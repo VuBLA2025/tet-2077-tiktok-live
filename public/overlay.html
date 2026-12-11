@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;1,500&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/studio.css?v=6">
+  <link rel="stylesheet" href="/css/studio.css?v=7">
 </head>
 <body class="overlay-body flex items-center justify-center">
   <main id="stageContainer" class="relative w-[min(100vw,calc(100vh*9/16))] h-[min(100vh,calc(100vw*16/9))] overflow-hidden select-none">
@@ -80,22 +80,30 @@
     </div>
 
     <!-- GIFT TOASTS (WITH REAL VIEWER AVATARS) -->
-    <div id="giftToastContainer" role="region" aria-label="Thông báo quà tặng" class="absolute bottom-[122px] left-3 right-10 z-30 pointer-events-none flex flex-col gap-1.5 items-start"></div>
+    <div id="giftToastContainer" role="region" aria-label="Thông báo quà tặng" class="absolute bottom-[154px] left-3 right-10 z-30 pointer-events-none flex flex-col gap-1.5 items-start"></div>
 
     <!-- OPTIONAL FLOATING CHAT (?chat=1) -->
-    <div id="liveChatFeed" class="hidden absolute bottom-[122px] left-3 right-12 z-20 pointer-events-none max-h-[86px] overflow-hidden chat-fade-mask flex flex-col justify-end gap-1"></div>
+    <div id="liveChatFeed" class="hidden absolute bottom-[154px] left-3 right-12 z-20 pointer-events-none max-h-[82px] overflow-hidden chat-fade-mask flex flex-col justify-end gap-1"></div>
 
-    <!-- GIFT EFFECT GUIDE (BOTTOM DOCK) -->
-    <section id="giftLegendBox" aria-label="Bảng quy đổi quà tặng" class="absolute bottom-2 left-2.5 right-2.5 z-20 pointer-events-none">
-      <div class="tk-glass rounded-2xl px-2.5 py-1.5 shadow-xl">
-        <div class="flex items-center justify-between text-[9px] font-bold uppercase tracking-wider">
-          <span class="text-amber-300">🎁 QUÀ TẶNG &amp; HIỆU ỨNG</span>
-          <div class="flex items-center gap-2 text-[8.5px] font-semibold normal-case text-zinc-300">
-            <span class="inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>Giữ lửa</span>
-            <span class="inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>Gọi Boss</span>
-          </div>
+    <!-- LEFT PANEL: GUARD GIFTS (BÊN THỦ) -->
+    <section id="giftGuardBox" aria-label="Bảng quà Bên Thủ" class="absolute bottom-2 left-2.5 w-[47.4%] z-20 pointer-events-none">
+      <div class="tk-glass gift-panel-guard rounded-2xl px-2 py-1.5 shadow-xl">
+        <div class="flex items-center justify-between gap-1 text-[8.5px] font-bold uppercase tracking-wider">
+          <span class="text-emerald-300 truncate">🛡️ BÊN THỦ</span>
+          <span class="px-1.5 py-0.2 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-[7.5px] font-semibold normal-case text-emerald-200 whitespace-nowrap">❤️ Tim=Củi</span>
         </div>
-        <div id="giftLegendGrid" class="grid grid-cols-4 gap-1 mt-1"></div>
+        <div id="giftGuardList" class="flex flex-col gap-1 mt-1"></div>
+      </div>
+    </section>
+
+    <!-- RIGHT PANEL: ATTACK GIFTS (BÊN TẤN CÔNG) -->
+    <section id="giftAttackBox" aria-label="Bảng quà Bên Tấn Công" class="absolute bottom-2 right-2.5 w-[47.4%] z-20 pointer-events-none">
+      <div class="tk-glass gift-panel-attack rounded-2xl px-2 py-1.5 shadow-xl">
+        <div class="flex items-center justify-between gap-1 text-[8.5px] font-bold uppercase tracking-wider">
+          <span class="text-rose-300 truncate">⚔️ BÊN TẤN CÔNG</span>
+          <span class="px-1.5 py-0.2 rounded-full bg-rose-500/20 border border-rose-400/40 text-[7.5px] font-semibold normal-case text-rose-200 whitespace-nowrap">Phá bếp</span>
+        </div>
+        <div id="giftAttackList" class="flex flex-col gap-1 mt-1"></div>
       </div>
     </section>
 
@@ -143,6 +151,6 @@
     </dialog>
   </main>
 
-  <script type="module" src="/js/overlay.js?v=6"></script>
+  <script type="module" src="/js/overlay.js?v=7"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-import { pickAvatarColor, resolveSafeAvatarSrc } from './avatarCache.js?v=6';
+import { pickAvatarColor, resolveSafeAvatarSrc } from './avatarCache.js?v=7';
 
 const socket = typeof window.io === 'function' ? window.io() : null;
 
@@ -7,6 +7,7 @@ const ACTION_LABELS = {
   lion: 'Múa Lân Sư Rồng (10 Xu)',
   carp: 'Cá Chép Phản Lực (99 Xu)',
   fireworks: 'Pháo Hoa 00:00 (500 Xu)',
+  traffic_rush: 'Bão Kẹt Xe (1 Xu)',
   auntie: 'Cô Hàng Xóm (15 Xu)',
   boss_kpi: 'Sếp Giao KPI (30 Xu)',
   mecha_nian: 'Quái Niên Thép (99 Xu)'
@@ -15,7 +16,8 @@ const ACTION_LABELS = {
 const LAYOUT_GROUPS = [
   { key: 'hud', title: '🔥 Thanh độ bền & độ chín nồi' },
   { key: 'leaderboard', title: '🏆 Bảng xếp hạng Top 5 Đại Gia' },
-  { key: 'legend', title: '🎁 Bảng quy đổi Quà tặng' },
+  { key: 'guardLegend', title: '🛡️ Bảng quà Bên Thủ (Trái)' },
+  { key: 'attackLegend', title: '⚔️ Bảng quà Bên Tấn Công (Phải)' },
   { key: 'caption', title: '🎙️ Phụ đề AI MC' },
   { key: 'toast', title: '🎉 Thông báo quà tặng' },
   { key: 'chat', title: '💬 Khung bình luận nổi' }

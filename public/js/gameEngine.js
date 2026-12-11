@@ -1,5 +1,5 @@
-import { drawCircularAvatar, loadAvatar } from './avatarCache.js?v=6';
-import { preloadSprites, getSprite, drawCenteredSprite } from './spriteAtlas.js?v=6';
+import { drawCircularAvatar, loadAvatar } from './avatarCache.js?v=7';
+import { preloadSprites, getSprite, drawCenteredSprite } from './spriteAtlas.js?v=7';
 
 const DEFENDER_SLOTS = [
   { ox: 0,    oy: -104 },
@@ -288,7 +288,7 @@ export class TetBanhChungGame {
   getPotPos() {
     return {
       x: LOGICAL_W * 0.5,
-      y: LOGICAL_H * 0.695,
+      y: LOGICAL_H * 0.665,
       r: Math.max(24, Math.min(LOGICAL_W * 0.145, 56))
     };
   }
@@ -830,6 +830,42 @@ export class TetBanhChungGame {
         this.aiVoice?.enqueue(`Cảnh báo khẩn cấp! Quái Thú Niên Cơ Khí của ${user} đang lao thẳng vào nồi bánh chưng! Cần Múa Lân hoặc Pháo Hoa giải cứu gấp!`, 'dramatic', true);
         break;
       }
+
+      case 'traffic_rush': {
+        const coinVal = Number.isFinite(Number(coins)) && Number(coins) > 0 ? Number(coins) : 1;
+        this.recordDonor(user, coinVal, avatarUrl);
+        this.soundFx?.playBossAlert();
+        s.screenShake = Math.max(s.screenShake, 4);
+        const rushTypes = [
+          { kind: 'traffic', name: 'Kẹt Xe 29 Tết', hp: 38, speed: 54, dmg: 18, radius: 17, dx: -76 },
+          { kind: 'deadline', name: 'Hồ Sơ Deadline', hp: 28, speed: 66, dmg: 14, radius: 16, dx: 0 },
+          { kind: 'bill', name: 'Hóa Đơn Cuối Năm', hp: 44, speed: 46, dmg: 22, radius: 17, dx: 76 }
+        ];
+        for (const rt of rushTypes) {
+          this.state.enemies.push({
+            kind: rt.kind,
+            name: rt.name,
+            summonerName: user,
+            avatarUrl: rt.kind === 'traffic' ? avatarUrl : '',
+            x: Math.max(36, Math.min(LOGICAL_W - 36, LOGICAL_W * 0.5 + rt.dx + (Math.random() - 0.5) * 24)),
+            y: LOGICAL_H * 0.34,
+            hp: rt.hp,
+            maxHp: rt.hp,
+            speed: rt.speed,
+            dmg: rt.dmg,
+            radius: rt.radius,
+            shootTimer: 99,
+            hitFlash: 0,
+            wobble: Math.random() * Math.PI * 2
+          });
+        }
+        const label = giftName || 'Bão Kẹt Xe';
+        this.onGiftToast?.({ user, avatarUrl, giftName: label, subText: 'Gọi 3 quái lao bếp', accent: 'rose' });
+        if (!isSilentAuto) {
+          this.aiVoice?.enqueue(`Bớ người ta! ${user} vừa thả Bão Kẹt Xe 29 Tết lao thẳng vào nồi bánh chưng!`, 'sarcastic', true);
+        }
+        break;
+      }
     }
 
     this.emitHud();
@@ -1026,8 +1062,9 @@ export class TetBanhChungGame {
     const user = MOCK_USERS[Math.floor(Math.random() * MOCK_USERS.length)];
     this.state.viewers = Math.max(1900, this.state.viewers + Math.floor((Math.random() - 0.46) * 40));
     const r = Math.random();
-    if (r < 0.36) this.triggerAction('like', { user, source: 'auto' });
-    else if (r < 0.55) this.triggerAction('firecracker', { user, source: 'auto' });
+    if (r < 0.30) this.triggerAction('like', { user, source: 'auto' });
+    else if (r < 0.48) this.triggerAction('firecracker', { user, source: 'auto' });
+    else if (r < 0.60) this.triggerAction('traffic_rush', { user, source: 'auto' });
     else if (r < 0.72) {
       this.onLiveChat?.({ user, avatarUrl: '', text: LIVE_COMMENTS[Math.floor(Math.random() * LIVE_COMMENTS.length)] });
       this.spawnTikTokHeart();
