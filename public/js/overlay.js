@@ -1,7 +1,7 @@
-import { pickAvatarColor, resolveSafeAvatarSrc } from './avatarCache.js?v=10';
-import { SoundFXController } from './soundFx.js?v=10';
-import { AIVoiceController } from './aiVoice.js?v=10';
-import { TetBanhChungGame } from './gameEngine.js?v=10';
+import { pickAvatarColor, resolveSafeAvatarSrc } from './avatarCache.js?v=11';
+import { SoundFXController } from './soundFx.js?v=11';
+import { AIVoiceController } from './aiVoice.js?v=11';
+import { TetBanhChungGame } from './gameEngine.js?v=11';
 
 const params = new URLSearchParams(window.location.search);
 const isPreview = params.get('preview') === '1';
@@ -311,13 +311,10 @@ function updateHUD(t) {
   else if (hpPct < 60) hpBar.className = 'h-full bg-gradient-to-r from-amber-500 to-yellow-300 transition-all duration-300 rounded-full';
   else hpBar.className = 'h-full bg-gradient-to-r from-emerald-500 to-amber-300 transition-all duration-300 rounded-full';
 
-  document.getElementById('potHpText').textContent = `${Math.ceil(t.potHp)} HP`;
+  document.getElementById('potHpText').textContent = `${Math.ceil(t.potHp).toLocaleString('vi-VN')} / ${Math.ceil(t.potMaxHp || 10000).toLocaleString('vi-VN')} HP`;
   document.getElementById('cookProgressBar').style.width = `${t.cookProgress.toFixed(1)}%`;
   document.getElementById('cookPercentText').textContent = `${Math.floor(t.cookProgress)}%`;
 
-  const m = Math.floor(t.timeLeft / 60);
-  const s = Math.floor(t.timeLeft % 60);
-  document.getElementById('timerDisplay').textContent = `0${m}:${s < 10 ? '0' : ''}${s}`;
   const winsEl = document.getElementById('statWinsCount');
   const lossesEl = document.getElementById('statLossesCount');
   if (winsEl) winsEl.textContent = String(t.roundsWon ?? 0);

@@ -1,5 +1,5 @@
-import { drawCircularAvatar, loadAvatar } from './avatarCache.js?v=10';
-import { preloadSprites, getSprite, drawCenteredSprite } from './spriteAtlas.js?v=10';
+import { drawCircularAvatar, loadAvatar } from './avatarCache.js?v=11';
+import { preloadSprites, getSprite, drawCenteredSprite } from './spriteAtlas.js?v=11';
 
 const ROUND_STATS_STORAGE_KEY = 'tet2077_round_stats_v1';
 
@@ -290,8 +290,8 @@ export class TetBanhChungGame {
       roundsLost: initialRoundStats.lost,
       timeLeft: GAME_DURATION,
       cookProgress: 0,
-      potMaxHp: 1000,
-      potHp: 1000,
+      potMaxHp: 10000,
+      potHp: 10000,
       potShieldTimer: 0,
       fireBoostTimer: 0,
       freezeTimer: 0,
@@ -577,7 +577,17 @@ export class TetBanhChungGame {
     if (Number.isFinite(Number(settings.roundDuration))) {
       const dur = Math.max(30, Math.min(300, Math.round(Number(settings.roundDuration))));
       this.state.roundDuration = dur;
-      if (this.state.timeLeft > dur) this.state.timeLeft = dur;
+    }
+    if (Number.isFinite(Number(settings.potMaxHp))) {
+      const nextMax = Math.max(500, Math.min(100000, Math.round(Number(settings.potMaxHp))));
+      if (nextMax !== this.state.potMaxHp) {
+        const ratio = this.state.potMaxHp > 0 ? this.state.potHp / this.state.potMaxHp : 1;
+        this.state.potMaxHp = nextMax;
+        this.state.potHp = this.state.running
+          ? Math.min(nextMax, Math.max(1, Math.round(ratio * nextMax)))
+          : nextMax;
+        this.emitHud();
+      }
     }
     if (Number.isFinite(Number(settings.maxDefenders))) {
       const cap = Math.max(4, Math.min(50, Math.round(Number(settings.maxDefenders))));
@@ -890,7 +900,7 @@ export class TetBanhChungGame {
         s.vipName = user;
         s.vipAvatarUrl = avatarUrl;
         s.vipTimer = 4.2;
-        s.potHp = Math.min(s.potMaxHp, s.potHp + 380);
+        s.potHp = Math.min(s.potMaxHp, s.potHp + Math.round(s.potMaxHp * 0.35));
         s.cookProgress = Math.min(100, s.cookProgress + 12);
         s.freezeTimer = 0;
 
@@ -1360,16 +1370,15 @@ export class TetBanhChungGame {
     if (s.freezeTimer > 0) s.freezeTimer = Math.max(0, s.freezeTimer - dt);
 
     const dur = s.roundDuration || GAME_DURATION;
-    s.timeLeft = Math.max(0, s.timeLeft - dt);
     const cookRate = (100 / dur) * (s.fireBoostTimer > 0 ? 1.4 : 1.0);
     s.cookProgress = Math.min(100, s.cookProgress + cookRate * dt);
 
-    if (s.timeLeft <= 30 && !s.bossSpawnedAt30) {
+    if (s.cookProgress >= 68 && !s.bossSpawnedAt30) {
       s.bossSpawnedAt30 = true;
       this.triggerAction('mecha_nian', { user: 'Đêm 30', coins: 0, source: 'system' });
     }
 
-    if (s.cookProgress >= 100 || s.timeLeft <= 0) {
+    if (s.cookProgress >= 100) {
       this.endGame(true);
       return;
     }
@@ -1377,7 +1386,7 @@ export class TetBanhChungGame {
     s.enemySpawnTimer -= dt;
     if (s.enemySpawnTimer <= 0) {
       this.spawnSmallEnemy();
-      const rush = 1 - (s.timeLeft / dur) * 0.42;
+      const rush = 0.58 + (s.cookProgress / 100) * 0.42;
       s.enemySpawnTimer = Math.max(0.62, 1.45 - rush);
     }
 
@@ -1571,7 +1580,7 @@ export class TetBanhChungGame {
         }
       }
       if (env.y >= pot.y - 12) {
-        const heal = 65;
+        const heal = Math.max(40, Math.round(s.potMaxHp * 0.06));
         s.potHp = Math.min(s.potMaxHp, s.potHp + heal);
         this.spawnFloatingLabel(pot.x + (Math.random() - 0.5) * 44, pot.y - 45, `+${heal} HP Lì Xì`, '#86efac', 12);
         s.envelopes.splice(i, 1);

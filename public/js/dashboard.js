@@ -1,4 +1,4 @@
-import { pickAvatarColor, resolveSafeAvatarSrc } from './avatarCache.js?v=10';
+import { pickAvatarColor, resolveSafeAvatarSrc } from './avatarCache.js?v=11';
 
 const socket = typeof window.io === 'function' ? window.io() : null;
 
@@ -62,6 +62,7 @@ const el = {
   transparentBgSelect: document.getElementById('transparentBgSelect'),
   petalLevelSelect: document.getElementById('petalLevelSelect'),
   roundDurationSelect: document.getElementById('roundDurationSelect'),
+  potMaxHpInput: document.getElementById('potMaxHpInput'),
   maxDefendersSelect: document.getElementById('maxDefendersSelect'),
   chkSfxEnabled: document.getElementById('chkSfxEnabled'),
   chkAutoRestart: document.getElementById('chkAutoRestart'),
@@ -228,6 +229,7 @@ function syncSettingsUI(s) {
   el.transparentBgSelect.value = s.transparentBg ? 'true' : 'false';
   el.petalLevelSelect.value = s.petalLevel || 'low';
   el.roundDurationSelect.value = String(s.roundDuration || 90);
+  if (el.potMaxHpInput) el.potMaxHpInput.value = String(s.potMaxHp || 10000);
   el.maxDefendersSelect.value = String(s.maxDefenders || 50);
   el.chkSfxEnabled.checked = Boolean(s.sfxEnabled);
   el.chkAutoRestart.checked = s.autoRestart !== false;
@@ -512,6 +514,20 @@ el.petalLevelSelect.addEventListener('change', (e) => {
 el.roundDurationSelect.addEventListener('change', (e) => {
   pushSettingsPatch({ roundDuration: Number(e.target.value) });
 });
+el.potMaxHpInput?.addEventListener('change', (e) => {
+  const val = Math.max(500, Math.min(100000, Math.round(Number(e.target.value || 10000))));
+  e.target.value = String(val);
+  pushSettingsPatch({ potMaxHp: val });
+  showToast(`Đã chỉnh máu nồi tối đa thành ${val.toLocaleString('vi-VN')} HP`, 'success');
+});
+document.querySelectorAll('[data-pot-hp]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const val = Number(btn.getAttribute('data-pot-hp') || 10000);
+    if (el.potMaxHpInput) el.potMaxHpInput.value = String(val);
+    pushSettingsPatch({ potMaxHp: val });
+    showToast(`Đã chỉnh máu nồi tối đa thành ${val.toLocaleString('vi-VN')} HP`, 'success');
+  });
+});
 el.maxDefendersSelect.addEventListener('change', (e) => {
   pushSettingsPatch({ maxDefenders: Number(e.target.value) });
 });
@@ -670,10 +686,8 @@ if (socket) {
 
   socket.on('game:state_sync', (t) => {
     if (!t) return;
-    const m = Math.floor(t.timeLeft / 60);
-    const s = Math.floor(t.timeLeft % 60);
-    el.syncTimer.textContent = `0${m}:${s < 10 ? '0' : ''}${s} • ${Math.floor(t.cookProgress)}%`;
-    el.syncHp.textContent = `${Math.ceil(t.potHp)} HP`;
+    el.syncTimer.textContent = `${Math.floor(t.cookProgress)}%`;
+    el.syncHp.textContent = `${Math.ceil(t.potHp).toLocaleString('vi-VN')} / ${Math.ceil(t.potMaxHp || 10000).toLocaleString('vi-VN')} HP`;
     el.syncMvp.textContent = t.topDonor || 'Chưa có';
     if (el.syncWinLoss) {
       el.syncWinLoss.textContent = `${t.roundsWon ?? 0} Chín / ${t.roundsLost ?? 0} Thua`;

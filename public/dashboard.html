@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/control-panel.css?v=10">
+  <link rel="stylesheet" href="/css/control-panel.css?v=11">
 </head>
 <body>
   <div id="toastRegion" role="region" aria-label="Thông báo" aria-live="polite" class="toast-region"></div>
@@ -73,11 +73,11 @@
       <div class="grid4" style="margin-top: 10px;">
         <div class="stat-box">
           <div class="stat-k">Độ bền nồi</div>
-          <div id="syncHp" class="stat-v" style="font-size:15px;">1000 HP</div>
+          <div id="syncHp" class="stat-v" style="font-size:15px;">10.000 / 10.000 HP</div>
         </div>
         <div class="stat-box">
-          <div class="stat-k">Độ chín &amp; Thời gian</div>
-          <div id="syncTimer" class="stat-v" style="font-size:15px;">01:30 • 0%</div>
+          <div class="stat-k">Độ chín nồi</div>
+          <div id="syncTimer" class="stat-v" style="font-size:15px;">0%</div>
         </div>
         <div class="stat-box">
           <div class="stat-k">Tổng Xu phòng</div>
@@ -221,12 +221,12 @@
           </select>
         </div>
         <div class="field">
-          <label for="roundDurationSelect">Thời lượng 1 mẻ bánh</label>
+          <label for="roundDurationSelect">Tốc độ chín (về 100%)</label>
           <select id="roundDurationSelect">
-            <option value="60">60 giây</option>
-            <option value="90">90 giây (mặc định)</option>
-            <option value="120">120 giây</option>
-            <option value="180">180 giây</option>
+            <option value="60">Nhanh (~60s)</option>
+            <option value="90" selected>Vừa (~90s, mặc định)</option>
+            <option value="120">Chậm (~120s)</option>
+            <option value="180">Rất chậm (~180s)</option>
           </select>
         </div>
         <div class="field">
@@ -237,6 +237,20 @@
             <option value="35">35 người</option>
             <option value="50" selected>50 người (mặc định)</option>
           </select>
+        </div>
+      </div>
+
+      <div class="grid2" style="margin-top: 10px; align-items: end;">
+        <div class="field">
+          <label for="potMaxHpInput">Máu tối đa nồi bánh chưng (HP: 500 – 100.000)</label>
+          <input id="potMaxHpInput" type="number" min="500" max="100000" step="500" value="10000">
+        </div>
+        <div class="row-actions" style="margin:0;">
+          <button type="button" data-pot-hp="2000" class="btn-sand btn-sm">2.000 HP</button>
+          <button type="button" data-pot-hp="5000" class="btn-sand btn-sm">5.000 HP</button>
+          <button type="button" data-pot-hp="10000" class="btn-mint btn-sm">10.000 HP</button>
+          <button type="button" data-pot-hp="20000" class="btn-sand btn-sm">20.000 HP</button>
+          <button type="button" data-pot-hp="50000" class="btn-sand btn-sm">50.000 HP</button>
         </div>
       </div>
 
@@ -371,6 +385,6 @@
     </section>
   </main>
 
-  <script type="module" src="/js/dashboard.js?v=10"></script>
+  <script type="module" src="/js/dashboard.js?v=11"></script>
 </body>
 </html>
