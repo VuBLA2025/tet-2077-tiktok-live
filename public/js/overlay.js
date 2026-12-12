@@ -1,7 +1,7 @@
-import { pickAvatarColor, resolveSafeAvatarSrc } from './avatarCache.js?v=18';
-import { SoundFXController } from './soundFx.js?v=18';
-import { AIVoiceController } from './aiVoice.js?v=18';
-import { TetBanhChungGame } from './gameEngine.js?v=18';
+import { pickAvatarColor, resolveSafeAvatarSrc } from './avatarCache.js?v=19';
+import { SoundFXController } from './soundFx.js?v=19';
+import { AIVoiceController } from './aiVoice.js?v=19';
+import { TetBanhChungGame } from './gameEngine.js?v=19';
 
 const params = new URLSearchParams(window.location.search);
 const isPreview = params.get('preview') === '1';
@@ -74,18 +74,43 @@ function syncUiScale() {
 }
 
 const baseTopPx = hasSafeTopParam ? Math.round((safeTopPct / 100) * 682) : 86;
-if (hudTopBar) hudTopBar.style.top = `${baseTopPx}px`;
-if (leaderboardBox) leaderboardBox.style.top = `${baseTopPx + 70}px`;
-if (giftGuardBox) giftGuardBox.style.top = `${baseTopPx + 134}px`;
-if (giftAttackBox) giftAttackBox.style.top = `${baseTopPx + 134}px`;
-if (giftToastContainer) giftToastContainer.style.top = `${baseTopPx + 264}px`;
-if (aiCaptionBox) aiCaptionBox.style.top = `${baseTopPx + 264}px`;
 
-syncUiScale();
-window.addEventListener('resize', syncUiScale);
-if (typeof ResizeObserver !== 'undefined' && stageContainer) {
-  new ResizeObserver(syncUiScale).observe(stageContainer);
+function relayoutSafeZones() {
+  let cursorY = baseTopPx;
+  if (hudTopBar) {
+    hudTopBar.style.top = `${cursorY}px`;
+    cursorY += (hudTopBar.offsetHeight || 72) + 5;
+  }
+  if (leaderboardBox && !leaderboardBox.classList.contains('hidden')) {
+    leaderboardBox.style.top = `${cursorY}px`;
+    cursorY += (leaderboardBox.offsetHeight || 58) + 6;
+  }
+  const legendVisible =
+    (giftGuardBox && !giftGuardBox.classList.contains('hidden')) ||
+    (giftAttackBox && !giftAttackBox.classList.contains('hidden'));
+  if (legendVisible) {
+    if (giftGuardBox) giftGuardBox.style.top = `${cursorY}px`;
+    if (giftAttackBox) giftAttackBox.style.top = `${cursorY}px`;
+    const legendH = Math.max(giftGuardBox?.offsetHeight || 0, giftAttackBox?.offsetHeight || 0) || 126;
+    cursorY += legendH + 8;
+  }
+  if (giftToastContainer) giftToastContainer.style.top = `${cursorY}px`;
+  if (aiCaptionBox) aiCaptionBox.style.top = `${cursorY}px`;
 }
+
+relayoutSafeZones();
+syncUiScale();
+window.addEventListener('resize', () => {
+  syncUiScale();
+  relayoutSafeZones();
+});
+if (typeof ResizeObserver !== 'undefined' && stageContainer) {
+  new ResizeObserver(() => {
+    syncUiScale();
+    relayoutSafeZones();
+  }).observe(stageContainer);
+}
+document.fonts?.ready?.then(() => relayoutSafeZones()).catch(() => {});
 
 const GUARD_LEGEND_ITEMS = [
   { action: 'firecracker', effect: 'Pháo Đỏ', icon: '🧨', defaultGift: 'Rose', defaultCoins: 1 },
@@ -143,6 +168,7 @@ function renderGiftLegend(config = null) {
   if (giftAttackList) {
     giftAttackList.innerHTML = ATTACK_LEGEND_ITEMS.map((item) => buildGiftRowHtml(item, rules, true)).join('');
   }
+  relayoutSafeZones();
 }
 
 function renderLeaderboard(topDonors = [], totalCoins = 0) {
@@ -179,6 +205,7 @@ function renderLeaderboard(topDonors = [], totalCoins = 0) {
     }
   }
   leaderboardList.innerHTML = rows.join('');
+  relayoutSafeZones();
 }
 
 function escapeHtml(str) {
@@ -254,6 +281,7 @@ function applyStageSettings(raw) {
   if (currentSettings.showAiCaption === false) {
     aiCaptionBox.classList.add('hidden');
   }
+  relayoutSafeZones();
 
   if (typeof raw.sfxEnabled === 'boolean') soundFx.setEnabled(raw.sfxEnabled);
   if (raw.sfxVolume !== undefined) soundFx.setVolume(raw.sfxVolume);
