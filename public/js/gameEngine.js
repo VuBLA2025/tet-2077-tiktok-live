@@ -1,5 +1,5 @@
-import { drawCircularAvatar, loadAvatar } from './avatarCache.js?v=9';
-import { preloadSprites, getSprite, drawCenteredSprite } from './spriteAtlas.js?v=9';
+import { drawCircularAvatar, loadAvatar } from './avatarCache.js?v=10';
+import { preloadSprites, getSprite, drawCenteredSprite } from './spriteAtlas.js?v=10';
 
 const ROUND_STATS_STORAGE_KEY = 'tet2077_round_stats_v1';
 
@@ -930,10 +930,10 @@ export class TetBanhChungGame {
         this.recordDonor(user, coinVal, avatarUrl);
         this.soundFx?.playBossAlert();
         s.screenShake = Math.max(s.screenShake, 9);
-        s.freezeTimer = 4.2;
+        s.freezeTimer = 5.5;
         this.spawnBoss('kpi', user, avatarUrl);
         const label = giftName || 'Sếp Giao KPI';
-        this.onGiftToast?.({ user, avatarUrl, giftName: label, subText: 'Đóng băng 4 giây', accent: 'sky' });
+        this.onGiftToast?.({ user, avatarUrl, giftName: label, subText: 'Đóng băng 5.5 giây', accent: 'sky' });
         this.aiVoice?.enqueue(`Trời đất ơi! ${user} quá ác, đêm ba mươi còn gọi Sếp Tổng giao KPI đóng băng toàn bộ người giữ bếp rồi!`, 'dramatic', true);
         break;
       }
@@ -944,8 +944,30 @@ export class TetBanhChungGame {
         this.soundFx?.playBossAlert();
         s.screenShake = 12;
         this.spawnBoss('mecha_nian', user, avatarUrl);
+        const escorts = [
+          { kind: 'traffic', name: 'Hộ Tống Kẹt Xe', hp: 78, speed: 62, dmg: 36, radius: 17, dx: -95 },
+          { kind: 'bill', name: 'Hộ Tống Hóa Đơn', hp: 88, speed: 54, dmg: 44, radius: 17, dx: 95 }
+        ];
+        for (const esc of escorts) {
+          this.state.enemies.push({
+            kind: esc.kind,
+            name: esc.name,
+            summonerName: user,
+            avatarUrl: '',
+            x: Math.max(36, Math.min(LOGICAL_W - 36, LOGICAL_W * 0.5 + esc.dx)),
+            y: LOGICAL_H * 0.36,
+            hp: esc.hp,
+            maxHp: esc.hp,
+            speed: esc.speed,
+            dmg: esc.dmg,
+            radius: esc.radius,
+            shootTimer: 99,
+            hitFlash: 0,
+            wobble: Math.random() * Math.PI * 2
+          });
+        }
         const label = giftName || 'Quái Niên Thép';
-        this.onGiftToast?.({ user, avatarUrl, giftName: label, subText: 'Siêu Boss Đổ Bộ', accent: 'rose' });
+        this.onGiftToast?.({ user, avatarUrl, giftName: label, subText: 'Siêu Boss + Hộ Tống', accent: 'rose' });
         this.aiVoice?.enqueue(`Cảnh báo khẩn cấp! Quái Thú Niên Cơ Khí của ${user} đang lao thẳng vào nồi bánh chưng! Cần Múa Lân hoặc Pháo Hoa giải cứu gấp!`, 'dramatic', true);
         break;
       }
@@ -954,19 +976,20 @@ export class TetBanhChungGame {
         const coinVal = Number.isFinite(Number(coins)) && Number(coins) > 0 ? Number(coins) : 1;
         this.recordDonor(user, coinVal, avatarUrl);
         this.soundFx?.playBossAlert();
-        s.screenShake = Math.max(s.screenShake, 4);
+        s.screenShake = Math.max(s.screenShake, 4.5);
         const rushTypes = [
-          { kind: 'traffic', name: 'Kẹt Xe 29 Tết', hp: 38, speed: 54, dmg: 18, radius: 17, dx: -76 },
-          { kind: 'deadline', name: 'Hồ Sơ Deadline', hp: 28, speed: 66, dmg: 14, radius: 16, dx: 0 },
-          { kind: 'bill', name: 'Hóa Đơn Cuối Năm', hp: 44, speed: 46, dmg: 22, radius: 17, dx: 76 }
+          { kind: 'traffic', name: 'Kẹt Xe 29 Tết', hp: 78, speed: 68, dmg: 38, radius: 17, dx: -104 },
+          { kind: 'deadline', name: 'Hồ Sơ Deadline', hp: 62, speed: 82, dmg: 32, radius: 16, dx: -36 },
+          { kind: 'bill', name: 'Hóa Đơn Cuối Năm', hp: 88, speed: 62, dmg: 46, radius: 17, dx: 36 },
+          { kind: 'traffic', name: 'Kẹt Xe 29 Tết', hp: 78, speed: 70, dmg: 38, radius: 17, dx: 104 }
         ];
         for (const rt of rushTypes) {
           this.state.enemies.push({
             kind: rt.kind,
             name: rt.name,
             summonerName: user,
-            avatarUrl: rt.kind === 'traffic' ? avatarUrl : '',
-            x: Math.max(36, Math.min(LOGICAL_W - 36, LOGICAL_W * 0.5 + rt.dx + (Math.random() - 0.5) * 24)),
+            avatarUrl: rt.dx === -104 ? avatarUrl : '',
+            x: Math.max(32, Math.min(LOGICAL_W - 32, LOGICAL_W * 0.5 + rt.dx + (Math.random() - 0.5) * 16)),
             y: LOGICAL_H * 0.34,
             hp: rt.hp,
             maxHp: rt.hp,
@@ -979,7 +1002,7 @@ export class TetBanhChungGame {
           });
         }
         const label = giftName || 'Bão Kẹt Xe';
-        this.onGiftToast?.({ user, avatarUrl, giftName: label, subText: 'Gọi 3 quái lao bếp', accent: 'rose' });
+        this.onGiftToast?.({ user, avatarUrl, giftName: label, subText: 'Gọi 4 quái tốc chiến', accent: 'rose' });
         if (!isSilentAuto) {
           this.aiVoice?.enqueue(`Bớ người ta! ${user} vừa thả Bão Kẹt Xe 29 Tết lao thẳng vào nồi bánh chưng!`, 'sarcastic', true);
         }
@@ -1006,9 +1029,9 @@ export class TetBanhChungGame {
 
   spawnSmallEnemy() {
     const types = [
-      { kind: 'traffic', name: 'Kẹt Xe 29 Tết', hp: 38, speed: 44, dmg: 18, radius: 17 },
-      { kind: 'deadline', name: 'Hồ Sơ Deadline', hp: 28, speed: 58, dmg: 14, radius: 16 },
-      { kind: 'bill', name: 'Hóa Đơn Cuối Năm', hp: 44, speed: 38, dmg: 22, radius: 17 }
+      { kind: 'traffic', name: 'Kẹt Xe 29 Tết', hp: 72, speed: 56, dmg: 34, radius: 17 },
+      { kind: 'deadline', name: 'Hồ Sơ Deadline', hp: 54, speed: 74, dmg: 28, radius: 16 },
+      { kind: 'bill', name: 'Hóa Đơn Cuối Năm', hp: 84, speed: 48, dmg: 42, radius: 17 }
     ];
     const t = types[Math.floor(Math.random() * types.length)];
     this.state.enemies.push({
@@ -1033,9 +1056,9 @@ export class TetBanhChungGame {
         summonerName,
         avatarUrl,
         x, y: LOGICAL_H * 0.35,
-        hp: 260, maxHp: 260,
-        speed: 22, dmg: 45, radius: 27,
-        shootTimer: 1.5, hitFlash: 0, wobble: 0
+        hp: 520, maxHp: 520,
+        speed: 31, dmg: 95, radius: 27,
+        shootTimer: 1.2, hitFlash: 0, wobble: 0
       });
     } else if (type === 'kpi') {
       this.state.enemies.push({
@@ -1044,9 +1067,9 @@ export class TetBanhChungGame {
         summonerName,
         avatarUrl,
         x, y: LOGICAL_H * 0.34,
-        hp: 340, maxHp: 340,
-        speed: 24, dmg: 65, radius: 28,
-        shootTimer: 2.2, hitFlash: 0, wobble: 0
+        hp: 720, maxHp: 720,
+        speed: 33, dmg: 135, radius: 28,
+        shootTimer: 1.4, hitFlash: 0, wobble: 0
       });
     } else if (type === 'mecha_nian') {
       this.state.enemies.push({
@@ -1055,9 +1078,9 @@ export class TetBanhChungGame {
         summonerName,
         avatarUrl,
         x: LOGICAL_W * 0.5, y: LOGICAL_H * 0.35,
-        hp: 640, maxHp: 640,
-        speed: 18, dmg: 120, radius: 36,
-        shootTimer: 1.9, hitFlash: 0, wobble: 0
+        hp: 1450, maxHp: 1450,
+        speed: 25, dmg: 260, radius: 36,
+        shootTimer: 1.4, hitFlash: 0, wobble: 0
       });
     }
   }
@@ -1181,16 +1204,17 @@ export class TetBanhChungGame {
     const user = MOCK_USERS[Math.floor(Math.random() * MOCK_USERS.length)];
     this.state.viewers = Math.max(1900, this.state.viewers + Math.floor((Math.random() - 0.46) * 40));
     const r = Math.random();
-    if (r < 0.30) this.triggerAction('like', { user, source: 'auto' });
-    else if (r < 0.48) this.triggerAction('firecracker', { user, source: 'auto' });
-    else if (r < 0.60) this.triggerAction('traffic_rush', { user, source: 'auto' });
-    else if (r < 0.72) {
+    if (r < 0.26) this.triggerAction('like', { user, source: 'auto' });
+    else if (r < 0.42) this.triggerAction('firecracker', { user, source: 'auto' });
+    else if (r < 0.56) this.triggerAction('traffic_rush', { user, source: 'auto' });
+    else if (r < 0.65) {
       this.onLiveChat?.({ user, avatarUrl: '', text: LIVE_COMMENTS[Math.floor(Math.random() * LIVE_COMMENTS.length)] });
       this.spawnTikTokHeart();
-    } else if (r < 0.81) this.triggerAction('lion', { user, source: 'auto' });
-    else if (r < 0.89) this.triggerAction('auntie', { user, source: 'auto' });
-    else if (r < 0.94) this.triggerAction('boss_kpi', { user, source: 'auto' });
-    else if (r < 0.985) this.triggerAction('carp', { user, source: 'auto' });
+    } else if (r < 0.74) this.triggerAction('lion', { user, source: 'auto' });
+    else if (r < 0.84) this.triggerAction('auntie', { user, source: 'auto' });
+    else if (r < 0.92) this.triggerAction('boss_kpi', { user, source: 'auto' });
+    else if (r < 0.96) this.triggerAction('mecha_nian', { user, source: 'auto' });
+    else if (r < 0.988) this.triggerAction('carp', { user, source: 'auto' });
     else this.triggerAction('fireworks', { user, source: 'auto' });
   }
 
@@ -1354,7 +1378,7 @@ export class TetBanhChungGame {
     if (s.enemySpawnTimer <= 0) {
       this.spawnSmallEnemy();
       const rush = 1 - (s.timeLeft / dur) * 0.42;
-      s.enemySpawnTimer = Math.max(0.85, 1.9 - rush);
+      s.enemySpawnTimer = Math.max(0.62, 1.45 - rush);
     }
 
     if (s.autoLive) {
@@ -1384,11 +1408,11 @@ export class TetBanhChungGame {
               vx: Math.cos(ang) * 390,
               vy: Math.sin(ang) * 390,
               type: 'spark',
-              dmg: d.boostTimer > 0 ? 15 : 11,
+              dmg: d.boostTimer > 0 ? 12 : 8,
               radius: 3.2
             });
             d.recoil = 0.2;
-            d.cooldown = (d.boostTimer > 0 ? 0.38 : 0.68) * crowdScale * (0.85 + Math.random() * 0.3);
+            d.cooldown = (d.boostTimer > 0 ? 0.46 : 0.78) * crowdScale * (0.85 + Math.random() * 0.3);
           }
         }
       }
@@ -1436,22 +1460,26 @@ export class TetBanhChungGame {
       e.x += Math.cos(ang) * e.speed * dt;
       e.y += Math.sin(ang) * e.speed * dt;
 
-      if (e.kind === 'auntie' || e.kind === 'kpi') {
+      if (e.kind === 'auntie' || e.kind === 'kpi' || e.kind === 'mecha_nian') {
         e.shootTimer -= dt;
         if (e.shootTimer <= 0) {
-          const msg = e.kind === 'auntie'
-            ? AUNTIE_MESSAGES[Math.floor(Math.random() * AUNTIE_MESSAGES.length)]
-            : 'Gửi báo cáo KPI trước 0h nhé!';
+          const isNian = e.kind === 'mecha_nian';
+          const isKpi = e.kind === 'kpi';
+          const msg = isNian
+            ? (Math.random() > 0.5 ? 'GẦM THÉT HỦY BẾP!' : 'ĐẬP TAN NỒI BÁNH!')
+            : (isKpi ? 'Gửi báo cáo KPI trước 0h nhé!' : AUNTIE_MESSAGES[Math.floor(Math.random() * AUNTIE_MESSAGES.length)]);
+          const projSpeed = isNian ? 165 : (isKpi ? 155 : 145);
+          const projDmg = isNian ? 75 : (isKpi ? 64 : 48);
           const lang = Math.atan2(pot.y - e.y, pot.x - e.x);
           s.chatBubbles.push({
             x: e.x, y: e.y + 18,
-            vx: Math.cos(lang) * 105,
-            vy: Math.sin(lang) * 105,
+            vx: Math.cos(lang) * projSpeed,
+            vy: Math.sin(lang) * projSpeed,
             text: msg,
-            dmg: e.kind === 'auntie' ? 26 : 34,
-            theme: e.kind
+            dmg: projDmg,
+            theme: isNian ? 'nian' : e.kind
           });
-          e.shootTimer = 2.7;
+          e.shootTimer = isNian ? 1.65 : (isKpi ? 1.95 : 1.85);
         }
       }
 
@@ -1498,7 +1526,7 @@ export class TetBanhChungGame {
       for (let j = s.enemies.length - 1; j >= 0; j--) {
         const e = s.enemies[j];
         if (Math.hypot(l.x - e.x, l.y - e.y) < e.radius + 36) {
-          this.damageEnemy(e, 1100 * dt);
+          this.damageEnemy(e, 520 * dt);
           if (Math.random() < 0.35) this.spawnFireBurst(e.x, e.y, 4);
         }
       }
@@ -2238,16 +2266,18 @@ export class TetBanhChungGame {
   drawSpeechAttackBubble(b) {
     const c = this.ctx;
     c.save();
-    c.font = "600 10.5px 'Be Vietnam Pro', sans-serif";
+    c.font = "700 10.5px 'Be Vietnam Pro', sans-serif";
     const tw = c.measureText(b.text).width + 18;
-    c.fillStyle = b.theme === 'kpi' ? 'rgba(12, 74, 110, 0.92)' : 'rgba(255, 255, 255, 0.94)';
-    c.strokeStyle = b.theme === 'kpi' ? '#38bdf8' : '#f472b6';
-    c.lineWidth = 1.4;
+    const isNian = b.theme === 'nian';
+    const isKpi = b.theme === 'kpi';
+    c.fillStyle = isNian ? 'rgba(127, 29, 29, 0.94)' : (isKpi ? 'rgba(12, 74, 110, 0.92)' : 'rgba(255, 255, 255, 0.94)');
+    c.strokeStyle = isNian ? '#fbbf24' : (isKpi ? '#38bdf8' : '#f472b6');
+    c.lineWidth = isNian ? 1.8 : 1.4;
     roundRect(c, b.x - tw / 2, b.y - 12, tw, 24, 12);
     c.fill();
     c.stroke();
 
-    c.fillStyle = b.theme === 'kpi' ? '#e0f2fe' : '#18181b';
+    c.fillStyle = isNian ? '#fef3c7' : (isKpi ? '#e0f2fe' : '#18181b');
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.fillText(b.text, b.x, b.y);
