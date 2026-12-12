@@ -1,5 +1,5 @@
-import { drawCircularAvatar, loadAvatar } from './avatarCache.js?v=12';
-import { preloadSprites, getSprite, drawCenteredSprite } from './spriteAtlas.js?v=12';
+import { drawCircularAvatar, loadAvatar } from './avatarCache.js?v=13';
+import { preloadSprites, getSprite, drawCenteredSprite } from './spriteAtlas.js?v=13';
 
 function drawGoldenCrown(c, cx, cy, width = 14, height = 9) {
   const hw = width * 0.5;
@@ -2059,9 +2059,9 @@ export class TetBanhChungGame {
       const beam = c.createLinearGradient(topX, topY, vx, vy + 18);
       beam.addColorStop(0, 'rgba(253, 224, 71, 0)');
       beam.addColorStop(0.45, vip.side === 'chaos'
-        ? `rgba(251, 113, 133, ${0.14 * alpha})`
-        : `rgba(253, 224, 71, ${0.16 * alpha})`);
-      beam.addColorStop(1, `rgba(254, 249, 195, ${0.36 * alpha})`);
+        ? `rgba(251, 113, 133, ${0.1 * alpha})`
+        : `rgba(253, 224, 71, ${0.12 * alpha})`);
+      beam.addColorStop(1, `rgba(254, 249, 195, ${0.16 * alpha})`);
       c.fillStyle = beam;
       c.beginPath();
       c.moveTo(topX - 6, topY);
@@ -2072,16 +2072,22 @@ export class TetBanhChungGame {
       c.fill();
     }
 
-    // Glowing VIP aura behind zoomed character
-    const aura = c.createRadialGradient(vx, vy, 4, vx, vy, 30);
-    aura.addColorStop(0, `rgba(254, 240, 138, ${0.58 * alpha})`);
-    aura.addColorStop(0.6, `rgba(245, 158, 11, ${0.24 * alpha})`);
+    // Gentle glowing VIP halo behind zoomed character (keeps avatar face crisp)
+    const aura = c.createRadialGradient(vx, vy, 8, vx, vy, 32);
+    aura.addColorStop(0, `rgba(254, 240, 138, ${0.24 * alpha})`);
+    aura.addColorStop(0.55, `rgba(245, 158, 11, ${0.16 * alpha})`);
     aura.addColorStop(1, 'rgba(245, 158, 11, 0)');
     c.fillStyle = aura;
     c.beginPath();
-    c.arc(vx, vy, 30, 0, Math.PI * 2);
+    c.arc(vx, vy, 32, 0, Math.PI * 2);
     c.fill();
     c.restore();
+
+    // Re-draw crisp VIP villager avatar head above beams so it never washes out
+    const sc = pos.scale || 1;
+    if (vip.defenderRef) {
+      drawCircularAvatar(c, vip.avatarUrl, vip.name, pos.x, pos.y - 8.2 * sc, 7.8 * sc, vip.accent || '#fde047');
+    }
 
     // Rotating golden VIP pedestal ring beneath villager
     const pulseR = 16 + Math.sin(now * 6) * 1.4;
@@ -2089,14 +2095,14 @@ export class TetBanhChungGame {
     c.lineWidth = 1.6;
     c.setLineDash([6, 4]);
     c.beginPath();
-    c.ellipse(vx, pos.y + 11 * (pos.scale || 1), pulseR, pulseR * 0.42, 0, now * 2.5, now * 2.5 + Math.PI * 2);
+    c.ellipse(vx, pos.y + 11 * sc, pulseR, pulseR * 0.42, 0, now * 2.5, now * 2.5 + Math.PI * 2);
     c.stroke();
     c.setLineDash([]);
 
     for (let k = 0; k < 4; k++) {
       const a = now * 3 + (k * Math.PI) / 2;
       const ox = vx + Math.cos(a) * (pulseR + 2);
-      const oy = pos.y + 11 * (pos.scale || 1) + Math.sin(a) * ((pulseR + 2) * 0.42);
+      const oy = pos.y + 11 * sc + Math.sin(a) * ((pulseR + 2) * 0.42);
       c.fillStyle = `rgba(254, 240, 138, ${0.92 * alpha})`;
       c.beginPath();
       c.arc(ox, oy, 1.8, 0, Math.PI * 2);
@@ -2104,7 +2110,6 @@ export class TetBanhChungGame {
     }
 
     // Large glowing VIP crown + name plate directly highlighting the zoomed character
-    const sc = pos.scale || 1;
     drawGoldenCrown(c, vx, pos.y - 20 * sc, 15 * sc, 9.5 * sc);
 
     c.font = "800 8.5px 'Be Vietnam Pro', sans-serif";
@@ -2528,6 +2533,7 @@ export class TetBanhChungGame {
     for (const item of ranked) {
       if (placedPills.length >= maxLabels) break;
       const { d, x, y, sc } = item;
+      if (this.state.vipSpotlight?.defenderRef === d) continue;
       const label = d.name.length > 9 ? `${d.name.slice(0, 8)}…` : d.name;
       const tw = Math.ceil(c.measureText(label).width);
       const pillW = tw + 8;
