@@ -1,24 +1,89 @@
-import { drawCircularAvatar, loadAvatar } from './avatarCache.js?v=7';
-import { preloadSprites, getSprite, drawCenteredSprite } from './spriteAtlas.js?v=7';
+import { drawCircularAvatar, loadAvatar } from './avatarCache.js?v=8';
+import { preloadSprites, getSprite, drawCenteredSprite } from './spriteAtlas.js?v=8';
 
-const DEFENDER_SLOTS = [
-  { ox: 0,    oy: -104 },
-  { ox: -104, oy: -98 },
-  { ox: 104,  oy: -98 },
-  { ox: -148, oy: -44 },
-  { ox: 148,  oy: -44 },
-  { ox: -82,  oy: -56 },
-  { ox: 82,   oy: -56 },
-  { ox: -126, oy: 6 },
-  { ox: 126,  oy: 6 },
-  { ox: 0,    oy: 76 },
-  { ox: -146, oy: 54 },
-  { ox: 146,  oy: 54 },
-  { ox: -76,  oy: 68 },
-  { ox: 76,   oy: 68 },
-  { ox: -66,  oy: -138 },
-  { ox: 66,   oy: -138 }
-];
+const ROUND_STATS_STORAGE_KEY = 'tet2077_round_stats_v1';
+
+function loadRoundStats() {
+  try {
+    const raw = localStorage.getItem(ROUND_STATS_STORAGE_KEY);
+    if (!raw) return { won: 0, lost: 0 };
+    const parsed = JSON.parse(raw);
+    return {
+      won: Math.max(0, Math.floor(Number(parsed?.won) || 0)),
+      lost: Math.max(0, Math.floor(Number(parsed?.lost) || 0))
+    };
+  } catch {
+    return { won: 0, lost: 0 };
+  }
+}
+
+function saveRoundStats(won, lost) {
+  try {
+    localStorage.setItem(ROUND_STATS_STORAGE_KEY, JSON.stringify({ won, lost }));
+  } catch {
+    // Ignore storage quota / sandbox restriction
+  }
+}
+
+function buildDefenderSlots() {
+  const slots = [
+    { ox: 0,    oy: -76, scale: 1.0 },
+    { ox: -82,  oy: -58, scale: 1.0 },
+    { ox: 82,   oy: -58, scale: 1.0 },
+    { ox: -108, oy: -16, scale: 1.0 },
+    { ox: 108,  oy: -16, scale: 1.0 },
+    { ox: -100, oy: 28,  scale: 1.0 },
+    { ox: 100,  oy: 28,  scale: 1.0 },
+    { ox: -54,  oy: 64,  scale: 1.0 },
+    { ox: 54,   oy: 64,  scale: 1.0 },
+    { ox: 0,    oy: 72,  scale: 0.96 }
+  ];
+
+  const rings = [
+    { rx: 134, ry: 98,  scale: 0.92, minAng: -Math.PI * 0.95, maxAng: Math.PI * 0.95, steps: 22 },
+    { rx: 158, ry: 122, scale: 0.86, minAng: -Math.PI * 0.96, maxAng: Math.PI * 0.96, steps: 26 },
+    { rx: 168, ry: 148, scale: 0.82, minAng: -Math.PI * 0.98, maxAng: -Math.PI * 0.02, steps: 24 }
+  ];
+
+  const tryPush = (ox, oy, scale, minDist = 27) => {
+    if (slots.length >= 50) return;
+    if (ox < -164 || ox > 164 || oy < -176 || oy > 72) return;
+    const potNorm = (ox * ox) / (72 * 72) + ((oy + 2) * (oy + 2)) / (58 * 58);
+    if (potNorm < 1.0) return;
+    for (const s of slots) {
+      if (Math.hypot(ox - s.ox, oy - s.oy) < minDist) return;
+    }
+    slots.push({ ox: Math.round(ox), oy: Math.round(oy), scale });
+  };
+
+  for (const r of rings) {
+    for (let i = 0; i <= r.steps && slots.length < 50; i++) {
+      const t = i / r.steps;
+      const sideIdx = i % 2 === 0 ? Math.floor(i / 2) : r.steps - Math.floor(i / 2);
+      const ang = r.minAng + (sideIdx / r.steps) * (r.maxAng - r.minAng);
+      tryPush(Math.sin(ang) * r.rx, -Math.cos(ang) * r.ry, r.scale, 27);
+    }
+  }
+
+  for (let row = 0; row < 3 && slots.length < 50; row++) {
+    const oy = -140 - row * 17;
+    const cols = [-156, -128, -100, -72, -44, -14, 14, 44, 72, 100, 128, 156];
+    for (const ox of cols) {
+      tryPush(ox, oy, 0.80, 23);
+    }
+  }
+
+  for (let minDist = 22; minDist >= 16 && slots.length < 50; minDist -= 2) {
+    for (let oy = -172; oy <= 68 && slots.length < 50; oy += 18) {
+      for (let ox = -160; ox <= 160 && slots.length < 50; ox += 22) {
+        tryPush(ox, oy, 0.82, minDist);
+      }
+    }
+  }
+  return slots;
+}
+
+const DEFENDER_SLOTS = buildDefenderSlots();
 
 export const LOGICAL_W = 384;
 export const LOGICAL_H = 682;
@@ -27,7 +92,17 @@ const GAME_DURATION = 90;
 const MOCK_USERS = [
   'hoang_nam.hn', 'thao_linh_sg', 'duc_anh_99', 'my_duyen_43',
   'tuan_kiet_2k3', 'ngoc_tram_tet', 'khanh_vy_official', 'hai_dang_tech',
-  'phuong_anh.vn', 'quoc_bao_dev', 'be_bap_2027', 'minh_thu_bep'
+  'phuong_anh.vn', 'quoc_bao_dev', 'be_bap_2027', 'minh_thu_bep',
+  'anh_tuan_98', 'linh_chi_cuti', 'nam_khanh_live', 'huyen_trang_88',
+  'bao_ngoc_baby', 'gia_minh_pro', 'kim_ngan_07', 'thien_an_95',
+  'quynh_nhu_sg', 'minh_tri_02', 'thanh_dat_hn', 'ngoc_han_2027',
+  'van_hau_fan', 'diem_my_99', 'tien_dat_cook', 'hong_nhung_tet',
+  'nhat_minh_86', 'bao_chau_hp', 'thanh_tuyen_dn', 'trung_kien_kr',
+  'yen_nhi_kute', 'hoai_nam_04', 'huong_giang_live', 'minh_nhat_ct',
+  'lan_phuong_96', 'duy_khanh_01', 'thu_thao_hn', 'tuan_vu_93',
+  'ha_vy_2k5', 'quang_huy_79', 'thuy_tien_89', 'thanh_son_05',
+  'nha_phuong_68', 'dinh_bac_10', 'thanh_van_22', 'viet_anh_00',
+  'mai_phuong_55', 'phuoc_thinh_36'
 ];
 
 const AUNTIE_MESSAGES = [
@@ -200,15 +275,19 @@ export class TetBanhChungGame {
     this.rafId = 0;
     this.resizeObserver = null;
 
+    const initialRoundStats = loadRoundStats();
+
     this.state = {
       running: true,
       autoLive: Boolean(autoLive),
       transparentBg: Boolean(transparentBg),
       roundDuration: GAME_DURATION,
-      maxDefenders: 10,
+      maxDefenders: 50,
       petalLevel: 'low',
       botSpeed: 'medium',
       showSpotlight: true,
+      roundsWon: initialRoundStats.won,
+      roundsLost: initialRoundStats.lost,
       timeLeft: GAME_DURATION,
       cookProgress: 0,
       potMaxHp: 1000,
@@ -501,7 +580,7 @@ export class TetBanhChungGame {
       if (this.state.timeLeft > dur) this.state.timeLeft = dur;
     }
     if (Number.isFinite(Number(settings.maxDefenders))) {
-      const cap = Math.max(4, Math.min(16, Math.round(Number(settings.maxDefenders))));
+      const cap = Math.max(4, Math.min(50, Math.round(Number(settings.maxDefenders))));
       this.state.maxDefenders = cap;
       if (this.state.defenders.length > cap) {
         this.state.defenders.length = cap;
@@ -511,51 +590,77 @@ export class TetBanhChungGame {
 
   initDefenders() {
     this.state.defenders = [];
-    const names = ['minh_nam', 'thu_ha', 'gia_huy', 'ngoc_anh', 'bao_lam'];
-    for (let i = 0; i < names.length; i++) {
-      this.addDefender(names[i], i, '');
+    const maxCap = this.state.maxDefenders || 50;
+    const initialCount = Math.min(maxCap, 18);
+    for (let i = 0; i < initialCount; i++) {
+      const name = MOCK_USERS[i % MOCK_USERS.length];
+      this.addDefender(name, i, '', false);
     }
   }
 
-  addDefender(name, idxOverride = null, avatarUrl = '') {
+  addDefender(name, idxOverride = null, avatarUrl = '', isReal = false) {
     if (avatarUrl) loadAvatar(avatarUrl);
+    const now = performance.now();
+    const realFlag = Boolean(isReal || avatarUrl);
     const existing = this.state.defenders.find((d) => d.name === name);
     if (existing) {
       if (avatarUrl) existing.avatarUrl = avatarUrl;
+      if (realFlag) existing.isReal = true;
       existing.boostTimer = 6;
-      return;
+      existing.lastActiveAt = now;
+      return existing;
     }
 
-    const maxCap = this.state.maxDefenders || 10;
+    const maxCap = this.state.maxDefenders || 50;
     if (this.state.defenders.length >= maxCap) {
-      const pick = this.state.defenders[Math.floor(Math.random() * this.state.defenders.length)];
+      const pool = this.state.defenders.filter((d) => !d.isReal);
+      const candidates = pool.length > 0 ? pool : this.state.defenders;
+      let pick = candidates[0];
+      for (const c of candidates) {
+        if ((c.lastActiveAt || 0) < (pick.lastActiveAt || 0)) pick = c;
+      }
       pick.name = name;
       pick.avatarUrl = avatarUrl || '';
+      pick.isReal = realFlag;
       pick.boostTimer = 6;
-      return;
+      pick.lastActiveAt = now;
+      return pick;
     }
 
     const idx = idxOverride !== null ? idxOverride : this.state.defenders.length;
     const angle = Math.PI + 0.3 + (idx / Math.max(1, maxCap - 1)) * (Math.PI - 0.6);
-    const outfits = ['#b91c1c', '#d97706', '#047857', '#be123c', '#0369a1'];
-    this.state.defenders.push({
+    const outfits = ['#b91c1c', '#d97706', '#047857', '#be123c', '#0369a1', '#9333ea'];
+    const created = {
       name,
       avatarUrl: avatarUrl || '',
+      isReal: realFlag,
       slotIndex: idx % DEFENDER_SLOTS.length,
       angle,
       phase: Math.random() * Math.PI * 2,
       outfit: outfits[idx % outfits.length],
       cooldown: Math.random() * 0.5,
-      boostTimer: 4
-    });
+      boostTimer: 4,
+      recoil: 0,
+      lastActiveAt: now
+    };
+    this.state.defenders.push(created);
+    return created;
   }
 
   getDefenderPos(pot, defender, idx = 0) {
     const slot = DEFENDER_SLOTS[(defender.slotIndex ?? idx) % DEFENDER_SLOTS.length];
     return {
-      x: Math.max(30, Math.min(LOGICAL_W - 30, pot.x + slot.ox)),
-      y: pot.y + slot.oy + Math.sin(defender.phase) * 1.4
+      x: Math.max(24, Math.min(LOGICAL_W - 24, pot.x + slot.ox)),
+      y: pot.y + slot.oy + Math.sin(defender.phase) * 1.3,
+      scale: slot.scale || 1
     };
+  }
+
+  resetRoundStats() {
+    this.state.roundsWon = 0;
+    this.state.roundsLost = 0;
+    saveRoundStats(0, 0);
+    this.emitHud();
   }
 
   setAutoLive(enabled) {
@@ -658,6 +763,9 @@ export class TetBanhChungGame {
       viewers: s.viewers,
       totalCoins: s.totalCoins,
       kills: s.kills,
+      roundsWon: s.roundsWon,
+      roundsLost: s.roundsLost,
+      defendersCount: s.defenders.length,
       topDonor: topDonors[0] ? `${topDonors[0].name} (${topDonors[0].coins} Xu)` : 'Chưa có',
       topDonors
     };
@@ -675,13 +783,15 @@ export class TetBanhChungGame {
     const pot = this.getPotPos();
     const isSilentAuto = source === 'auto';
 
+    const isRealViewer = source === 'tiktok' || source === 'tiktok-chat' || source === 'director';
+
     switch (action) {
       case 'like': {
         const addLikes = likeCount > 0 ? likeCount : Math.floor(6 + Math.random() * 14);
         s.likes += addLikes;
         s.fireBoostTimer = Math.min(s.fireBoostTimer + 2.5, 8);
         s.cookProgress = Math.min(100, s.cookProgress + 0.8);
-        this.addDefender(user, null, avatarUrl);
+        this.addDefender(user, null, avatarUrl, isRealViewer);
         this.spawnTikTokHeart();
         this.spawnEmbers(pot.x, pot.y + 34, 8);
         this.spawnFloatingLabel(pot.x + (Math.random() - 0.5) * 45, pot.y - 42, '+Tiếp Củi Hồng', '#fde68a', 11);
@@ -693,17 +803,23 @@ export class TetBanhChungGame {
       case 'firecracker': {
         const coinVal = Number.isFinite(Number(coins)) && Number(coins) > 0 ? Number(coins) : 1;
         this.recordDonor(user, coinVal, avatarUrl);
+        const shooter = this.addDefender(user, null, avatarUrl, isRealViewer);
+        const shooterPos = shooter ? this.getDefenderPos(pot, shooter, 0) : { x: pot.x, y: pot.y - 16 };
+        if (shooter) shooter.recoil = 0.45;
         s.screenShake = Math.max(s.screenShake, 3.5);
         for (let i = 0; i < 9; i++) {
           setTimeout(() => {
             if (!s.running) return;
+            const origin = shooter ? this.getDefenderPos(pot, shooter, 0) : shooterPos;
+            const sx = origin.x + (Math.random() - 0.5) * 14;
+            const sy = origin.y - 8;
             const target = s.enemies[Math.floor(Math.random() * s.enemies.length)];
             const tx = target ? target.x : LOGICAL_W * 0.2 + Math.random() * LOGICAL_W * 0.6;
             const ty = target ? target.y : LOGICAL_H * 0.34 + Math.random() * LOGICAL_H * 0.22;
-            const ang = Math.atan2(ty - (pot.y - 24), tx - pot.x);
+            const ang = Math.atan2(ty - sy, tx - sx);
             s.projectiles.push({
-              x: pot.x + (Math.random() - 0.5) * 34,
-              y: pot.y - 24,
+              x: sx,
+              y: sy,
               vx: Math.cos(ang) * 430,
               vy: Math.sin(ang) * 430,
               type: 'firecracker',
@@ -724,6 +840,7 @@ export class TetBanhChungGame {
       case 'lion': {
         const coinVal = Number.isFinite(Number(coins)) && Number(coins) > 0 ? Number(coins) : 10;
         this.recordDonor(user, coinVal, avatarUrl);
+        this.addDefender(user, null, avatarUrl, isRealViewer);
         s.screenShake = Math.max(s.screenShake, 8);
         this.soundFx?.playLionDrum();
         s.lions.push({
@@ -744,6 +861,7 @@ export class TetBanhChungGame {
       case 'carp': {
         const coinVal = Number.isFinite(Number(coins)) && Number(coins) > 0 ? Number(coins) : 99;
         this.recordDonor(user, coinVal, avatarUrl);
+        this.addDefender(user, null, avatarUrl, isRealViewer);
         s.screenShake = Math.max(s.screenShake, 10);
         this.soundFx?.playChime();
         s.carps.push({
@@ -766,6 +884,7 @@ export class TetBanhChungGame {
       case 'fireworks': {
         const coinVal = Number.isFinite(Number(coins)) && Number(coins) > 0 ? Number(coins) : 500;
         this.recordDonor(user, coinVal, avatarUrl);
+        this.addDefender(user, null, avatarUrl, isRealViewer);
         s.screenShake = 14;
         s.midnightOverlay = 0.72;
         s.vipName = user;
@@ -1101,6 +1220,13 @@ export class TetBanhChungGame {
 
   endGame(victory) {
     this.state.running = false;
+    if (victory) {
+      this.state.roundsWon = (this.state.roundsWon || 0) + 1;
+    } else {
+      this.state.roundsLost = (this.state.roundsLost || 0) + 1;
+    }
+    saveRoundStats(this.state.roundsWon, this.state.roundsLost);
+
     const fortune = FORTUNES[Math.floor(Math.random() * FORTUNES.length)];
     if (victory) {
       for (let i = 0; i < 6; i++) {
@@ -1123,7 +1249,9 @@ export class TetBanhChungGame {
       victory,
       fortune,
       kills: this.state.kills,
-      totalCoins: this.state.totalCoins
+      totalCoins: this.state.totalCoins,
+      roundsWon: this.state.roundsWon,
+      roundsLost: this.state.roundsLost
     });
   }
 
@@ -1239,8 +1367,10 @@ export class TetBanhChungGame {
       }
     }
 
+    const crowdScale = Math.max(1, s.defenders.length / 10);
     s.defenders.forEach((d, idx) => {
       if (d.boostTimer > 0) d.boostTimer -= dt;
+      if (d.recoil > 0) d.recoil = Math.max(0, d.recoil - dt);
       d.phase += dt * (s.freezeTimer > 0 ? 0.1 : 2.2);
       if (s.freezeTimer <= 0) {
         d.cooldown -= dt;
@@ -1248,16 +1378,17 @@ export class TetBanhChungGame {
           const { x: dx, y: dy } = this.getDefenderPos(pot, d, idx);
           const target = this.findNearestEnemy(dx, dy);
           if (target) {
-            const ang = Math.atan2(target.y - dy, target.x - dx);
+            const ang = Math.atan2(target.y - (dy - 4), target.x - dx);
             s.projectiles.push({
-              x: dx, y: dy - 4,
+              x: dx + 4, y: dy - 6,
               vx: Math.cos(ang) * 390,
               vy: Math.sin(ang) * 390,
               type: 'spark',
               dmg: d.boostTimer > 0 ? 15 : 11,
-              radius: 3.4
+              radius: 3.2
             });
-            d.cooldown = d.boostTimer > 0 ? 0.38 : 0.68;
+            d.recoil = 0.2;
+            d.cooldown = (d.boostTimer > 0 ? 0.38 : 0.68) * crowdScale * (0.85 + Math.random() * 0.3);
           }
         }
       }
@@ -1818,56 +1949,163 @@ export class TetBanhChungGame {
   drawDefenders(pot) {
     const c = this.ctx;
     const s = this.state;
-    s.defenders.forEach((d, idx) => {
-      const { x, y } = this.getDefenderPos(pot, d, idx);
+
+    const positioned = s.defenders.map((d, idx) => {
+      const pos = this.getDefenderPos(pot, d, idx);
+      return { d, x: pos.x, y: pos.y, sc: pos.scale || 1 };
+    });
+
+    positioned.sort((a, b) => a.y - b.y);
+
+    const priorityLabelSet = new Set();
+    if (positioned.length <= 12) {
+      for (const item of positioned) priorityLabelSet.add(item.d);
+    } else {
+      const ranked = [...positioned].sort((a, b) => {
+        const realDiff = (b.d.isReal ? 1 : 0) - (a.d.isReal ? 1 : 0);
+        if (realDiff !== 0) return realDiff;
+        const boostDiff = (b.d.boostTimer > 0 ? 1 : 0) - (a.d.boostTimer > 0 ? 1 : 0);
+        if (boostDiff !== 0) return boostDiff;
+        return (b.d.lastActiveAt || 0) - (a.d.lastActiveAt || 0);
+      });
+      const placed = [];
+      for (const item of ranked) {
+        if (placed.length >= 10) break;
+        const pillY = item.y + 13 * item.sc;
+        const collides = placed.some((p) => Math.abs(p.x - item.x) < 46 && Math.abs(p.pillY - pillY) < 14);
+        if (!collides) {
+          placed.push({ x: item.x, pillY });
+          priorityLabelSet.add(item.d);
+        }
+      }
+    }
+
+    for (const { d, x, y, sc } of positioned) {
       const isBoosted = d.boostTimer > 0 || s.fireBoostTimer > 0;
-      const ringColor = s.freezeTimer > 0 ? '#7dd3fc' : (isBoosted ? '#fde047' : (d.outfit || '#f59e0b'));
+      const isFrozen = s.freezeTimer > 0;
+      const tunicColor = isFrozen ? '#7dd3fc' : (d.outfit || '#b91c1c');
+      const ringColor = isFrozen ? '#7dd3fc' : (isBoosted ? '#fde047' : '#f5c26b');
 
       c.save();
-      c.fillStyle = 'rgba(0, 0, 0, 0.5)';
+
+      // Foot ground shadow
+      c.fillStyle = 'rgba(0, 0, 0, 0.46)';
       c.beginPath();
-      c.ellipse(x, y + 12, 11.5, 4.5, 0, 0, Math.PI * 2);
+      c.ellipse(x, y + 11.2 * sc, 7.2 * sc, 2.8 * sc, 0, 0, Math.PI * 2);
       c.fill();
 
+      // Soft aura when boosted
       if (isBoosted) {
-        const aura = c.createRadialGradient(x, y, 6, x, y, 18);
-        aura.addColorStop(0, 'rgba(253, 224, 71, 0.38)');
+        const aura = c.createRadialGradient(x, y - 3 * sc, 3 * sc, x, y - 3 * sc, 15 * sc);
+        aura.addColorStop(0, 'rgba(253, 224, 71, 0.34)');
         aura.addColorStop(1, 'rgba(253, 224, 71, 0)');
         c.fillStyle = aura;
         c.beginPath();
-        c.arc(x, y, 18, 0, Math.PI * 2);
+        c.arc(x, y - 3 * sc, 15 * sc, 0, Math.PI * 2);
         c.fill();
       }
 
-      drawCircularAvatar(c, d.avatarUrl, d.name, x, y, 11.5, ringColor);
-
-      if (isBoosted) {
-        c.fillStyle = '#fde047';
-        c.beginPath();
-        c.arc(x + 8.5, y - 8.5, 2.8, 0, Math.PI * 2);
-        c.fill();
-      }
-
-      const label = d.name.length > 9 ? `${d.name.slice(0, 8)}…` : d.name;
-      c.font = "600 7.8px 'Be Vietnam Pro', sans-serif";
-      const tw = Math.ceil(c.measureText(label).width);
-      const pillW = tw + 10;
-      const pillH = 12.5;
-      const pillY = y + 13.5;
-
-      c.fillStyle = 'rgba(10, 10, 16, 0.84)';
-      c.strokeStyle = isBoosted ? 'rgba(253, 224, 71, 0.55)' : 'rgba(255, 255, 255, 0.16)';
-      c.lineWidth = 0.8;
-      roundRect(c, x - pillW / 2, pillY, pillW, pillH, 6);
+      // Legs & traditional dark shoes
+      c.fillStyle = '#18181b';
+      c.beginPath();
+      c.ellipse(x - 2.6 * sc, y + 9.5 * sc, 2.1 * sc, 1.5 * sc, 0, 0, Math.PI * 2);
+      c.ellipse(x + 2.6 * sc, y + 9.5 * sc, 2.1 * sc, 1.5 * sc, 0, 0, Math.PI * 2);
       c.fill();
+      c.fillStyle = '#27272a';
+      c.fillRect(x - 3.6 * sc, y + 5.6 * sc, 2.2 * sc, 3.6 * sc);
+      c.fillRect(x + 1.4 * sc, y + 5.6 * sc, 2.2 * sc, 3.6 * sc);
+
+      // Festive Tet Ao Dai torso
+      c.fillStyle = tunicColor;
+      c.beginPath();
+      c.moveTo(x - 4.8 * sc, y - 2.5 * sc);
+      c.lineTo(x + 4.8 * sc, y - 2.5 * sc);
+      c.lineTo(x + 6.4 * sc, y + 6.8 * sc);
+      c.quadraticCurveTo(x, y + 8.4 * sc, x - 6.4 * sc, y + 6.8 * sc);
+      c.closePath();
+      c.fill();
+
+      // Golden sash & collar line
+      c.strokeStyle = '#fde047';
+      c.lineWidth = Math.max(0.9, 1.1 * sc);
+      c.beginPath();
+      c.moveTo(x - 2.2 * sc, y - 2.4 * sc);
+      c.lineTo(x, y + 1 * sc);
+      c.lineTo(x + 2.2 * sc, y - 2.4 * sc);
+      c.moveTo(x, y + 1 * sc);
+      c.lineTo(x, y + 6.5 * sc);
       c.stroke();
 
-      c.fillStyle = isBoosted ? '#fef08a' : '#f4f4f5';
-      c.textAlign = 'center';
-      c.textBaseline = 'middle';
-      c.fillText(label, x, pillY + pillH / 2 + 0.5);
+      // Left arm (relaxed)
+      c.strokeStyle = tunicColor;
+      c.lineWidth = 2.5 * sc;
+      c.lineCap = 'round';
+      c.beginPath();
+      c.moveTo(x - 4.4 * sc, y - 1.2 * sc);
+      c.lineTo(x - 6.8 * sc, y + 3.2 * sc);
+      c.stroke();
+      c.fillStyle = '#fed7aa';
+      c.beginPath();
+      c.arc(x - 7 * sc, y + 3.6 * sc, 1.5 * sc, 0, Math.PI * 2);
+      c.fill();
+
+      // Right arm (raises when throwing firecracker / shooting sparks)
+      const armRaised = (d.recoil || 0) > 0;
+      const handX = armRaised ? x + 6.8 * sc : x + 6.8 * sc;
+      const handY = armRaised ? y - 4.6 * sc : y + 3.2 * sc;
+      c.strokeStyle = tunicColor;
+      c.lineWidth = 2.5 * sc;
+      c.beginPath();
+      c.moveTo(x + 4.4 * sc, y - 1.2 * sc);
+      c.lineTo(handX, handY);
+      c.stroke();
+      c.fillStyle = '#fed7aa';
+      c.beginPath();
+      c.arc(handX, handY, 1.5 * sc, 0, Math.PI * 2);
+      c.fill();
+
+      if (armRaised || isBoosted) {
+        c.fillStyle = armRaised ? '#ef4444' : '#fde047';
+        c.beginPath();
+        c.arc(handX + 0.6 * sc, handY - 1.4 * sc, (armRaised ? 2.1 : 1.5) * sc, 0, Math.PI * 2);
+        c.fill();
+      }
+
+      // Head = Real TikTok circular avatar (or clean initial badge)
+      drawCircularAvatar(c, d.avatarUrl, d.name, x, y - 8.2 * sc, 7.4 * sc, ringColor);
+
+      // Tiny gold crown/star accent for real TikTok viewers
+      if (d.isReal) {
+        c.fillStyle = '#fde047';
+        c.beginPath();
+        c.arc(x + 5.6 * sc, y - 13.8 * sc, 2.0 * sc, 0, Math.PI * 2);
+        c.fill();
+      }
+
+      // Non-overlapping nameplate pill
+      if (priorityLabelSet.has(d)) {
+        const label = d.name.length > 9 ? `${d.name.slice(0, 8)}…` : d.name;
+        c.font = "600 7.5px 'Be Vietnam Pro', sans-serif";
+        const tw = Math.ceil(c.measureText(label).width);
+        const pillW = tw + 8;
+        const pillH = 11.5;
+        const pillY = y + 12.2 * sc;
+
+        c.fillStyle = 'rgba(10, 10, 16, 0.84)';
+        c.strokeStyle = isBoosted ? 'rgba(253, 224, 71, 0.55)' : 'rgba(255, 255, 255, 0.16)';
+        c.lineWidth = 0.8;
+        roundRect(c, x - pillW / 2, pillY, pillW, pillH, 5.5);
+        c.fill();
+        c.stroke();
+
+        c.fillStyle = isBoosted ? '#fef08a' : '#f4f4f5';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText(label, x, pillY + pillH / 2 + 0.5);
+      }
+
       c.restore();
-    });
+    }
   }
 
   drawRealisticEnemy(e) {

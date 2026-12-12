@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/control-panel.css?v=7">
+  <link rel="stylesheet" href="/css/control-panel.css?v=8">
 </head>
 <body>
   <div id="toastRegion" role="region" aria-label="Thông báo" aria-live="polite" class="toast-region"></div>
@@ -87,10 +87,15 @@
           <div class="stat-k">Top 1 Gifter</div>
           <div id="syncMvp" class="stat-v" style="font-size:14px;">Chưa có</div>
         </div>
+        <div class="stat-box">
+          <div class="stat-k">Kết quả các ván</div>
+          <div id="syncWinLoss" class="stat-v" style="font-size:14px;">0 Chín / 0 Thua</div>
+        </div>
       </div>
 
       <div class="row-actions">
         <button id="btnRestartRound" type="button" class="btn-rose btn-sm">🔥 Nấu mẻ bánh mới ngay</button>
+        <button id="btnResetStats" type="button" class="btn-sand btn-sm">↺ Reset Chín/Thua</button>
         <span id="tiktokMetaLine" class="hint" style="margin:0;">Chưa kết nối — bấm "Mở màn hình phát dọc 9:16" để đưa vào OBS (1080×1920).</span>
       </div>
     </section>
@@ -227,9 +232,10 @@
         <div class="field">
           <label for="maxDefendersSelect">Số dân làng quanh bếp</label>
           <select id="maxDefendersSelect">
-            <option value="6">6 người</option>
-            <option value="10">10 người (mặc định)</option>
-            <option value="14">14 người</option>
+            <option value="10">10 người</option>
+            <option value="20">20 người</option>
+            <option value="35">35 người</option>
+            <option value="50" selected>50 người (mặc định)</option>
           </select>
         </div>
       </div>
@@ -365,6 +371,6 @@
     </section>
   </main>
 
-  <script type="module" src="/js/dashboard.js?v=7"></script>
+  <script type="module" src="/js/dashboard.js?v=8"></script>
 </body>
 </html>

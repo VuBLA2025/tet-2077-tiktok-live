@@ -24,7 +24,7 @@ export const DEFAULT_STAGE_SETTINGS = {
   transparentBg: false,
   petalLevel: 'low',
   roundDuration: 90,
-  maxDefenders: 10,
+  maxDefenders: 50,
   autoLive: false,
   botSpeed: 'medium',
   sfxEnabled: false,
@@ -71,7 +71,7 @@ function normalizeSettings(raw, base = DEFAULT_STAGE_SETTINGS) {
   if (typeof raw.transparentBg === 'boolean') next.transparentBg = raw.transparentBg;
   if (ALLOWED_PETAL_LEVELS.has(raw.petalLevel)) next.petalLevel = raw.petalLevel;
   if (raw.roundDuration !== undefined) next.roundDuration = clampInt(raw.roundDuration, 30, 300, base.roundDuration);
-  if (raw.maxDefenders !== undefined) next.maxDefenders = clampInt(raw.maxDefenders, 4, 16, base.maxDefenders);
+  if (raw.maxDefenders !== undefined) next.maxDefenders = clampInt(raw.maxDefenders, 4, 50, base.maxDefenders);
   if (typeof raw.autoLive === 'boolean') next.autoLive = raw.autoLive;
   if (ALLOWED_BOT_SPEEDS.has(raw.botSpeed)) next.botSpeed = raw.botSpeed;
   if (typeof raw.sfxEnabled === 'boolean') next.sfxEnabled = raw.sfxEnabled;

@@ -147,6 +147,19 @@ export class TikTokService {
       }
     });
 
+    if (WebcastEvent.MEMBER) {
+      conn.on(WebcastEvent.MEMBER, (data) => {
+        if (this.connection !== conn) return;
+        const user = extractUser(data);
+        this.io.emit('game:viewer_join', {
+          user: user.nickname,
+          uniqueId: user.uniqueId,
+          avatarUrl: user.avatarUrl,
+          source: 'tiktok'
+        });
+      });
+    }
+
     conn.on(WebcastEvent.LIKE, (data) => {
       if (this.connection !== conn) return;
       const user = extractUser(data);

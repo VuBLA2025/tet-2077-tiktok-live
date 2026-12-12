@@ -1,7 +1,7 @@
-import { pickAvatarColor, resolveSafeAvatarSrc } from './avatarCache.js?v=7';
-import { SoundFXController } from './soundFx.js?v=7';
-import { AIVoiceController } from './aiVoice.js?v=7';
-import { TetBanhChungGame } from './gameEngine.js?v=7';
+import { pickAvatarColor, resolveSafeAvatarSrc } from './avatarCache.js?v=8';
+import { SoundFXController } from './soundFx.js?v=8';
+import { AIVoiceController } from './aiVoice.js?v=8';
+import { TetBanhChungGame } from './gameEngine.js?v=8';
 
 const params = new URLSearchParams(window.location.search);
 const isPreview = params.get('preview') === '1';
@@ -318,6 +318,10 @@ function updateHUD(t) {
   const m = Math.floor(t.timeLeft / 60);
   const s = Math.floor(t.timeLeft % 60);
   document.getElementById('timerDisplay').textContent = `0${m}:${s < 10 ? '0' : ''}${s}`;
+  const winsEl = document.getElementById('statWinsCount');
+  const lossesEl = document.getElementById('statLossesCount');
+  if (winsEl) winsEl.textContent = String(t.roundsWon ?? 0);
+  if (lossesEl) lossesEl.textContent = String(t.roundsLost ?? 0);
   renderLeaderboard(t.topDonors || [], t.totalCoins || 0);
   document.getElementById('potShieldBadge').classList.toggle('hidden', t.potShieldTimer <= 0);
   document.getElementById('freezeAlert').classList.toggle('hidden', t.freezeTimer <= 0);
@@ -447,6 +451,9 @@ if (socket) {
 
   socket.on('game:chat', (evt) => {
     if (!evt?.text) return;
+    if (!evt.isHost && evt.user) {
+      game.addDefender(evt.user, null, evt.avatarUrl || '', true);
+    }
     addLiveChat({
       user: evt.user || 'Người Xem',
       avatarUrl: evt.avatarUrl || '',
@@ -454,6 +461,11 @@ if (socket) {
       isHost: Boolean(evt.isHost)
     });
     if (Math.random() < 0.4) game.spawnTikTokHeart();
+  });
+
+  socket.on('game:viewer_join', (evt) => {
+    if (!evt?.user) return;
+    game.addDefender(evt.user, null, evt.avatarUrl || '', true);
   });
 
   socket.on('tiktok:status', (status) => {
@@ -469,6 +481,9 @@ if (socket) {
     switch (cmd.type) {
       case 'restart':
         handleRestart();
+        break;
+      case 'resetStats':
+        game.resetRoundStats();
         break;
       case 'autoLive':
         game.setAutoLive(Boolean(cmd.payload?.enabled));

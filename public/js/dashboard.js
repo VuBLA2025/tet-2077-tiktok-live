@@ -1,4 +1,4 @@
-import { pickAvatarColor, resolveSafeAvatarSrc } from './avatarCache.js?v=7';
+import { pickAvatarColor, resolveSafeAvatarSrc } from './avatarCache.js?v=8';
 
 const socket = typeof window.io === 'function' ? window.io() : null;
 
@@ -43,7 +43,9 @@ const el = {
   syncTimer: document.getElementById('syncTimer'),
   totalCoins: document.getElementById('totalCoinsDisplay'),
   syncMvp: document.getElementById('syncMvp'),
+  syncWinLoss: document.getElementById('syncWinLoss'),
   btnRestartRound: document.getElementById('btnRestartRound'),
+  btnResetStats: document.getElementById('btnResetStats'),
 
   btnAutoLive: document.getElementById('btnAutoLive'),
   botSpeedSelect: document.getElementById('botSpeedSelect'),
@@ -226,7 +228,7 @@ function syncSettingsUI(s) {
   el.transparentBgSelect.value = s.transparentBg ? 'true' : 'false';
   el.petalLevelSelect.value = s.petalLevel || 'low';
   el.roundDurationSelect.value = String(s.roundDuration || 90);
-  el.maxDefendersSelect.value = String(s.maxDefenders || 10);
+  el.maxDefendersSelect.value = String(s.maxDefenders || 50);
   el.chkSfxEnabled.checked = Boolean(s.sfxEnabled);
   el.chkAutoRestart.checked = s.autoRestart !== false;
 
@@ -429,6 +431,12 @@ document.querySelectorAll('[data-copy-path]').forEach((btn) => {
 el.btnRestartRound.addEventListener('click', () => {
   socket?.emit('director:control', { type: 'restart' });
   showToast('Đã phát lệnh Nấu mẻ bánh mới', 'success');
+});
+
+el.btnResetStats?.addEventListener('click', () => {
+  socket?.emit('director:control', { type: 'resetStats' });
+  if (el.syncWinLoss) el.syncWinLoss.textContent = '0 Chín / 0 Thua';
+  showToast('Đã đặt lại số lần Chín / Thua', 'success');
 });
 
 // 2. Bot & Quick triggers
@@ -667,6 +675,9 @@ if (socket) {
     el.syncTimer.textContent = `0${m}:${s < 10 ? '0' : ''}${s} • ${Math.floor(t.cookProgress)}%`;
     el.syncHp.textContent = `${Math.ceil(t.potHp)} HP`;
     el.syncMvp.textContent = t.topDonor || 'Chưa có';
+    if (el.syncWinLoss) {
+      el.syncWinLoss.textContent = `${t.roundsWon ?? 0} Chín / ${t.roundsLost ?? 0} Thua`;
+    }
     el.totalCoins.textContent = `${(t.totalCoins || 0).toLocaleString('vi-VN')} Xu`;
   });
 
