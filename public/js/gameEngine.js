@@ -1,5 +1,35 @@
-import { drawCircularAvatar, loadAvatar } from './avatarCache.js?v=11';
-import { preloadSprites, getSprite, drawCenteredSprite } from './spriteAtlas.js?v=11';
+import { drawCircularAvatar, loadAvatar } from './avatarCache.js?v=12';
+import { preloadSprites, getSprite, drawCenteredSprite } from './spriteAtlas.js?v=12';
+
+function drawGoldenCrown(c, cx, cy, width = 14, height = 9) {
+  const hw = width * 0.5;
+  c.save();
+  c.beginPath();
+  c.moveTo(cx - hw * 0.85, cy + height * 0.45);
+  c.lineTo(cx - hw, cy - height * 0.3);
+  c.lineTo(cx - hw * 0.42, cy + height * 0.08);
+  c.lineTo(cx, cy - height * 0.55);
+  c.lineTo(cx + hw * 0.42, cy + height * 0.08);
+  c.lineTo(cx + hw, cy - height * 0.3);
+  c.lineTo(cx + hw * 0.85, cy + height * 0.45);
+  c.closePath();
+
+  const grad = c.createLinearGradient(cx, cy - height * 0.55, cx, cy + height * 0.45);
+  grad.addColorStop(0, '#fef08a');
+  grad.addColorStop(0.5, '#facc15');
+  grad.addColorStop(1, '#d97706');
+  c.fillStyle = grad;
+  c.fill();
+  c.strokeStyle = '#92400e';
+  c.lineWidth = Math.max(0.9, width * 0.075);
+  c.stroke();
+
+  c.fillStyle = '#ef4444';
+  c.beginPath();
+  c.arc(cx, cy + height * 0.14, Math.max(1.1, width * 0.09), 0, Math.PI * 2);
+  c.fill();
+  c.restore();
+}
 
 const ROUND_STATS_STORAGE_KEY = 'tet2077_round_stats_v1';
 
@@ -301,6 +331,11 @@ export class TetBanhChungGame {
       vipName: '',
       vipAvatarUrl: '',
       vipTimer: 0,
+      camZoom: 1,
+      camX: LOGICAL_W * 0.5,
+      camY: LOGICAL_H * 0.5,
+      vipSpotlight: null,
+      vipQueue: [],
 
       likes: 18420,
       viewers: 2640,
@@ -650,11 +685,98 @@ export class TetBanhChungGame {
       outfit: outfits[idx % outfits.length],
       cooldown: Math.random() * 0.5,
       boostTimer: 4,
+      vipCrownTimer: 0,
       recoil: 0,
       lastActiveAt: now
     };
     this.state.defenders.push(created);
     return created;
+  }
+
+  buildVipThankYouLine({ user, giftName, coins, side }) {
+    const cleanGift = giftName || 'siêu quà Tết';
+    if (side === 'chaos') {
+      if (coins >= 99) {
+        return `Trời đất ơi đại gia VIP ${user} vừa ném hẳn ${cleanGift} ${coins} Xu chấn động cả xóm! Quá chất luôn anh em ơi, phòng Thủ mau đỡ gấp!`;
+      }
+      if (coins >= 30) {
+        return `Cảm ơn siêu VIP ${user} đã khuấy đảo không khí đêm giao thừa bằng ${cleanGift} ${coins} Xu! Dân làng ơi giữ chặt tay chèo kẻo bay nồi!`;
+      }
+      return `Wow cảm ơn VIP ${user} vừa gửi ${cleanGift} ${coins} Xu tạo kịch tính cực gắt cho phòng live! Bà con thả tim tiếp củi chống đỡ ngay nào!`;
+    }
+    if (coins >= 99) {
+      return `Vinh danh đại gia hoàng kim ${user}! Xin cảm ơn tấm lòng cực khủng với ${cleanGift} ${coins} Xu! Chúc ${user} năm mới đại phát tài, tiền vào như nước!`;
+    }
+    if (coins >= 30) {
+      return `Quá đẳng cấp luôn! Cảm ơn siêu VIP ${user} vừa tặng ${cleanGift} ${coins} Xu cứu nguy cho bếp bánh chưng! Cả phòng thả tim tri ân ${user} đi ạ!`;
+    }
+    return `Xin nhiệt liệt cảm ơn VIP ${user} vừa gửi tặng ${cleanGift} ${coins} Xu! Chúc ${user} đêm ba mươi thật nhiều may mắn và lộc xuân rực rỡ!`;
+  }
+
+  triggerVipSpotlight({ user, avatarUrl = '', giftName = '', coins = 5, side = 'guard', defender = null, isMidnight = false }) {
+    const coinNum = Number(coins) || 0;
+    if (coinNum < 5 || !this.state.showSpotlight) return;
+
+    const targetDef = defender || this.addDefender(user, null, avatarUrl, true);
+    if (targetDef) {
+      targetDef.vipCrownTimer = Math.max(targetDef.vipCrownTimer || 0, coinNum >= 99 ? 24 : 15);
+      targetDef.boostTimer = Math.max(targetDef.boostTimer || 0, 10);
+      targetDef.recoil = 0.65;
+      targetDef.lastActiveAt = performance.now();
+    }
+
+    let tier = 'VIP TRI ÂN';
+    let duration = 3.2;
+    let targetZoom = 1.78;
+    let accent = side === 'chaos' ? '#fb7185' : '#34d399';
+    if (coinNum >= 99) {
+      tier = 'ĐẠI GIA HOÀNG KIM';
+      duration = 4.3;
+      targetZoom = 2.12;
+      accent = '#fde047';
+    } else if (coinNum >= 30) {
+      tier = 'SIÊU VIP TỎA SÁNG';
+      duration = 3.6;
+      targetZoom = 1.94;
+      accent = side === 'chaos' ? '#fb7185' : '#38bdf8';
+    }
+
+    const entry = {
+      name: user,
+      avatarUrl: avatarUrl || targetDef?.avatarUrl || '',
+      giftName: giftName || (coinNum >= 99 ? 'Siêu Quà VIP' : 'Quà VIP Tết'),
+      coins: coinNum,
+      side,
+      tier,
+      duration,
+      timer: duration,
+      targetZoom,
+      accent,
+      defenderRef: targetDef,
+      isMidnight
+    };
+
+    const s = this.state;
+    if (!s.vipSpotlight) {
+      this.activateVipSpotlight(entry);
+    } else if (entry.coins > s.vipSpotlight.coins) {
+      s.vipQueue.unshift(s.vipSpotlight);
+      if (s.vipQueue.length > 3) s.vipQueue.length = 3;
+      this.activateVipSpotlight(entry);
+    } else if (s.vipQueue.length < 3) {
+      s.vipQueue.push(entry);
+    }
+  }
+
+  activateVipSpotlight(entry) {
+    this.state.vipSpotlight = entry;
+    this.soundFx?.playChime();
+    const pot = this.getPotPos();
+    const pos = entry.defenderRef ? this.getDefenderPos(pot, entry.defenderRef, 0) : { x: pot.x, y: pot.y - 30 };
+    this.spawnFireBurst(pos.x, pos.y - 8, entry.coins >= 30 ? 20 : 12);
+    if (entry.coins >= 30) {
+      this.launchRealisticFirework(LOGICAL_W * (0.25 + Math.random() * 0.5), LOGICAL_H * 0.22);
+    }
   }
 
   getDefenderPos(pot, defender, idx = 0) {
@@ -706,6 +828,11 @@ export class TetBanhChungGame {
     s.vipName = '';
     s.vipAvatarUrl = '';
     s.vipTimer = 0;
+    s.camZoom = 1;
+    s.camX = LOGICAL_W * 0.5;
+    s.camY = LOGICAL_H * 0.5;
+    s.vipSpotlight = null;
+    s.vipQueue = [];
     s.kills = 0;
     s.bossSpawnedAt30 = false;
 
@@ -841,7 +968,10 @@ export class TetBanhChungGame {
         }
         const label = giftName || 'Tràng Pháo Đỏ';
         this.onGiftToast?.({ user, avatarUrl, giftName: label, subText: 'Nổ liên hoàn', accent: 'rose' });
-        if (!isSilentAuto) {
+        if (coinVal >= 5) {
+          this.triggerVipSpotlight({ user, avatarUrl, giftName: label, coins: coinVal, side: 'guard', defender: shooter });
+          this.aiVoice?.enqueue(this.buildVipThankYouLine({ user, giftName: label, coins: coinVal, side: 'guard' }), 'celebrate', true);
+        } else if (!isSilentAuto) {
           this.aiVoice?.enqueue(`Cảm ơn ${user} vừa đốt tràng pháo đỏ cực giòn giã! Đẩy lùi hết đám deadline đi nào!`, 'excited', false);
         }
         break;
@@ -850,7 +980,7 @@ export class TetBanhChungGame {
       case 'lion': {
         const coinVal = Number.isFinite(Number(coins)) && Number(coins) > 0 ? Number(coins) : 10;
         this.recordDonor(user, coinVal, avatarUrl);
-        this.addDefender(user, null, avatarUrl, isRealViewer);
+        const lionDef = this.addDefender(user, null, avatarUrl, isRealViewer);
         s.screenShake = Math.max(s.screenShake, 8);
         this.soundFx?.playLionDrum();
         s.lions.push({
@@ -864,14 +994,19 @@ export class TetBanhChungGame {
         });
         const label = giftName || 'Múa Lân Sư Rồng';
         this.onGiftToast?.({ user, avatarUrl, giftName: label, subText: 'Quét sạch sân', accent: 'amber' });
-        this.aiVoice?.enqueue(`Quá đỉnh luôn! Cảm ơn ${user} đã gọi Đoàn Múa Lân Sư Rồng xông trận quét sạch đám phá bếp!`, 'excited', true);
+        this.triggerVipSpotlight({ user, avatarUrl, giftName: label, coins: coinVal, side: 'guard', defender: lionDef });
+        this.aiVoice?.enqueue(
+          `${this.buildVipThankYouLine({ user, giftName: label, coins: coinVal, side: 'guard' })} Đoàn Múa Lân Sư Rồng đã xung trận quét sạch đám phá bếp!`,
+          'celebrate',
+          true
+        );
         break;
       }
 
       case 'carp': {
         const coinVal = Number.isFinite(Number(coins)) && Number(coins) > 0 ? Number(coins) : 99;
         this.recordDonor(user, coinVal, avatarUrl);
-        this.addDefender(user, null, avatarUrl, isRealViewer);
+        const carpDef = this.addDefender(user, null, avatarUrl, isRealViewer);
         s.screenShake = Math.max(s.screenShake, 10);
         this.soundFx?.playChime();
         s.carps.push({
@@ -887,14 +1022,19 @@ export class TetBanhChungGame {
         s.potShieldTimer = Math.max(s.potShieldTimer, 9);
         const label = giftName || 'Cá Chép Phản Lực';
         this.onGiftToast?.({ user, avatarUrl, giftName: label, subText: 'Hồi máu & Khiên', accent: 'sky' });
-        this.aiVoice?.enqueue(`Xin vía cực mạnh! Đại gia ${user} vừa gọi Cá Chép Vượt Vũ Môn thả mưa bao lì xì hồi máu cho nồi bánh chưng!`, 'celebrate', true);
+        this.triggerVipSpotlight({ user, avatarUrl, giftName: label, coins: coinVal, side: 'guard', defender: carpDef });
+        this.aiVoice?.enqueue(
+          `${this.buildVipThankYouLine({ user, giftName: label, coins: coinVal, side: 'guard' })} Cá Chép Vượt Vũ Môn đang thả mưa lì xì hồi máu cho nồi bánh chưng!`,
+          'celebrate',
+          true
+        );
         break;
       }
 
       case 'fireworks': {
         const coinVal = Number.isFinite(Number(coins)) && Number(coins) > 0 ? Number(coins) : 500;
         this.recordDonor(user, coinVal, avatarUrl);
-        this.addDefender(user, null, avatarUrl, isRealViewer);
+        const fwDef = this.addDefender(user, null, avatarUrl, isRealViewer);
         s.screenShake = 14;
         s.midnightOverlay = 0.72;
         s.vipName = user;
@@ -919,38 +1059,56 @@ export class TetBanhChungGame {
 
         const label = giftName || 'Pháo Hoa Giao Thừa';
         this.onGiftToast?.({ user, avatarUrl, giftName: label, subText: `VIP ${coinVal} Xu`, accent: 'amber' });
-        this.aiVoice?.enqueue(`Chúc mừng năm mới! Vinh danh đại gia ${user} vừa khai hỏa Đại Pháo Hoa Giao Thừa, quét sạch toàn bộ quái phá Tết!`, 'celebrate', true);
+        this.triggerVipSpotlight({ user, avatarUrl, giftName: label, coins: coinVal, side: 'guard', defender: fwDef, isMidnight: true });
+        this.aiVoice?.enqueue(
+          `Chúc mừng năm mới! ${this.buildVipThankYouLine({ user, giftName: label, coins: coinVal, side: 'guard' })} Đại Pháo Hoa Giao Thừa đã quét sạch toàn bộ quái phá Tết!`,
+          'celebrate',
+          true
+        );
         break;
       }
 
       case 'auntie': {
         const coinVal = Number.isFinite(Number(coins)) && Number(coins) > 0 ? Number(coins) : 15;
         this.recordDonor(user, coinVal, avatarUrl);
+        const auntieDef = this.addDefender(user, null, avatarUrl, isRealViewer);
         this.soundFx?.playBossAlert();
         s.screenShake = Math.max(s.screenShake, 6);
         this.spawnBoss('auntie', user, avatarUrl);
         const label = giftName || 'Cô Hàng Xóm';
         this.onGiftToast?.({ user, avatarUrl, giftName: label, subText: 'Hỏi chuyện lương & cưới', accent: 'rose' });
-        this.aiVoice?.enqueue(`Toang rồi bà con ơi! ${user} vừa triệu hồi Cô Hàng Xóm sang hỏi lương mấy chục củ với bao giờ lấy chồng! Đốt pháo cản ngay!`, 'sarcastic', true);
+        this.triggerVipSpotlight({ user, avatarUrl, giftName: label, coins: coinVal, side: 'chaos', defender: auntieDef });
+        this.aiVoice?.enqueue(
+          `${this.buildVipThankYouLine({ user, giftName: label, coins: coinVal, side: 'chaos' })} Cô Hàng Xóm đã sang hỏi chuyện lương thưởng rồi, đốt pháo cản ngay!`,
+          'sarcastic',
+          true
+        );
         break;
       }
 
       case 'boss_kpi': {
         const coinVal = Number.isFinite(Number(coins)) && Number(coins) > 0 ? Number(coins) : 30;
         this.recordDonor(user, coinVal, avatarUrl);
+        const kpiDef = this.addDefender(user, null, avatarUrl, isRealViewer);
         this.soundFx?.playBossAlert();
         s.screenShake = Math.max(s.screenShake, 9);
         s.freezeTimer = 5.5;
         this.spawnBoss('kpi', user, avatarUrl);
         const label = giftName || 'Sếp Giao KPI';
         this.onGiftToast?.({ user, avatarUrl, giftName: label, subText: 'Đóng băng 5.5 giây', accent: 'sky' });
-        this.aiVoice?.enqueue(`Trời đất ơi! ${user} quá ác, đêm ba mươi còn gọi Sếp Tổng giao KPI đóng băng toàn bộ người giữ bếp rồi!`, 'dramatic', true);
+        this.triggerVipSpotlight({ user, avatarUrl, giftName: label, coins: coinVal, side: 'chaos', defender: kpiDef });
+        this.aiVoice?.enqueue(
+          `${this.buildVipThankYouLine({ user, giftName: label, coins: coinVal, side: 'chaos' })} Đêm ba mươi còn gọi Sếp Tổng đóng băng hết dân làng giữ bếp rồi!`,
+          'dramatic',
+          true
+        );
         break;
       }
 
       case 'mecha_nian': {
-        const coinVal = Number.isFinite(Number(coins)) && Number(coins) > 0 ? Number(coins) : 99;
+        const coinVal = Number.isFinite(Number(coins)) ? Number(coins) : 99;
         this.recordDonor(user, coinVal, avatarUrl);
+        const nianDef = coinVal > 0 ? this.addDefender(user, null, avatarUrl, isRealViewer) : null;
         this.soundFx?.playBossAlert();
         s.screenShake = 12;
         this.spawnBoss('mecha_nian', user, avatarUrl);
@@ -978,13 +1136,23 @@ export class TetBanhChungGame {
         }
         const label = giftName || 'Quái Niên Thép';
         this.onGiftToast?.({ user, avatarUrl, giftName: label, subText: 'Siêu Boss + Hộ Tống', accent: 'rose' });
-        this.aiVoice?.enqueue(`Cảnh báo khẩn cấp! Quái Thú Niên Cơ Khí của ${user} đang lao thẳng vào nồi bánh chưng! Cần Múa Lân hoặc Pháo Hoa giải cứu gấp!`, 'dramatic', true);
+        if (coinVal >= 5) {
+          this.triggerVipSpotlight({ user, avatarUrl, giftName: label, coins: coinVal, side: 'chaos', defender: nianDef });
+          this.aiVoice?.enqueue(
+            `${this.buildVipThankYouLine({ user, giftName: label, coins: coinVal, side: 'chaos' })} Quái Thú Niên Cơ Khí đang lao thẳng vào nồi bánh chưng!`,
+            'dramatic',
+            true
+          );
+        } else {
+          this.aiVoice?.enqueue(`Cảnh báo khẩn cấp! Quái Thú Niên Cơ Khí của ${user} đang lao thẳng vào nồi bánh chưng! Cần Múa Lân hoặc Pháo Hoa giải cứu gấp!`, 'dramatic', true);
+        }
         break;
       }
 
       case 'traffic_rush': {
         const coinVal = Number.isFinite(Number(coins)) && Number(coins) > 0 ? Number(coins) : 1;
         this.recordDonor(user, coinVal, avatarUrl);
+        const rushDef = this.addDefender(user, null, avatarUrl, isRealViewer);
         this.soundFx?.playBossAlert();
         s.screenShake = Math.max(s.screenShake, 4.5);
         const rushTypes = [
@@ -1013,7 +1181,10 @@ export class TetBanhChungGame {
         }
         const label = giftName || 'Bão Kẹt Xe';
         this.onGiftToast?.({ user, avatarUrl, giftName: label, subText: 'Gọi 4 quái tốc chiến', accent: 'rose' });
-        if (!isSilentAuto) {
+        if (coinVal >= 5) {
+          this.triggerVipSpotlight({ user, avatarUrl, giftName: label, coins: coinVal, side: 'chaos', defender: rushDef });
+          this.aiVoice?.enqueue(this.buildVipThankYouLine({ user, giftName: label, coins: coinVal, side: 'chaos' }), 'celebrate', true);
+        } else if (!isSilentAuto) {
           this.aiVoice?.enqueue(`Bớ người ta! ${user} vừa thả Bão Kẹt Xe 29 Tết lao thẳng vào nồi bánh chưng!`, 'sarcastic', true);
         }
         break;
@@ -1369,6 +1540,40 @@ export class TetBanhChungGame {
     if (s.fireBoostTimer > 0) s.fireBoostTimer = Math.max(0, s.fireBoostTimer - dt);
     if (s.freezeTimer > 0) s.freezeTimer = Math.max(0, s.freezeTimer - dt);
 
+    // VIP Spotlight + Smooth Camera Zoom-In onto the gifting character
+    let targetZoom = 1.0;
+    let targetCamX = LOGICAL_W * 0.5;
+    let targetCamY = LOGICAL_H * 0.5;
+    if (s.vipSpotlight && s.showSpotlight) {
+      const vip = s.vipSpotlight;
+      vip.timer -= dt;
+      const vipPos = vip.defenderRef
+        ? this.getDefenderPos(pot, vip.defenderRef, 0)
+        : { x: pot.x, y: pot.y - 36, scale: 1 };
+
+      if (vip.timer > 0.55) {
+        targetZoom = vip.targetZoom;
+        const hw = (LOGICAL_W * 0.5) / targetZoom;
+        const hh = (LOGICAL_H * 0.5) / targetZoom;
+        targetCamX = Math.max(hw, Math.min(LOGICAL_W - hw, vipPos.x));
+        targetCamY = Math.max(hh, Math.min(LOGICAL_H - hh, vipPos.y - 32));
+        if (Math.random() < 0.35) {
+          this.spawnEmbers(vipPos.x, vipPos.y - 4, 1);
+        }
+      }
+
+      if (vip.timer <= 0) {
+        s.vipSpotlight = null;
+        if (s.vipQueue.length > 0) {
+          this.activateVipSpotlight(s.vipQueue.shift());
+        }
+      }
+    }
+    const camLerp = 1 - Math.exp(-7.5 * dt);
+    s.camZoom += (targetZoom - s.camZoom) * camLerp;
+    s.camX += (targetCamX - s.camX) * camLerp;
+    s.camY += (targetCamY - s.camY) * camLerp;
+
     const dur = s.roundDuration || GAME_DURATION;
     const cookRate = (100 / dur) * (s.fireBoostTimer > 0 ? 1.4 : 1.0);
     s.cookProgress = Math.min(100, s.cookProgress + cookRate * dt);
@@ -1403,6 +1608,7 @@ export class TetBanhChungGame {
     const crowdScale = Math.max(1, s.defenders.length / 10);
     s.defenders.forEach((d, idx) => {
       if (d.boostTimer > 0) d.boostTimer -= dt;
+      if (d.vipCrownTimer > 0) d.vipCrownTimer = Math.max(0, d.vipCrownTimer - dt);
       if (d.recoil > 0) d.recoil = Math.max(0, d.recoil - dt);
       d.phase += dt * (s.freezeTimer > 0 ? 0.1 : 2.2);
       if (s.freezeTimer <= 0) {
@@ -1633,6 +1839,18 @@ export class TetBanhChungGame {
       c.translate((Math.random() - 0.5) * s.screenShake, (Math.random() - 0.5) * s.screenShake);
     }
 
+    // World camera transform (smoothly zooms in on the VIP character)
+    c.save();
+    if (s.camZoom > 1.002) {
+      const hw = (LOGICAL_W * 0.5) / s.camZoom;
+      const hh = (LOGICAL_H * 0.5) / s.camZoom;
+      const cx = Math.max(hw, Math.min(LOGICAL_W - hw, s.camX));
+      const cy = Math.max(hh, Math.min(LOGICAL_H - hh, s.camY));
+      c.translate(LOGICAL_W * 0.5, LOGICAL_H * 0.5);
+      c.scale(s.camZoom, s.camZoom);
+      c.translate(-cx, -cy);
+    }
+
     const bgImg = getSprite('bg-courtyard');
     if (!s.transparentBg) {
       if (bgImg) {
@@ -1764,25 +1982,19 @@ export class TetBanhChungGame {
       c.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
     }
 
-    if (s.showSpotlight && (s.midnightOverlay > 0 || s.vipTimer > 0)) {
+    if (s.showSpotlight && s.vipSpotlight) {
+      this.drawVipSpotlightWorld(pot, now);
+    }
+
+    // End world camera zoom transform
+    c.restore();
+
+    if (s.showSpotlight && s.vipSpotlight) {
+      this.drawVipShowcaseCard(now);
+    } else if (s.showSpotlight && (s.midnightOverlay > 0 || s.vipTimer > 0)) {
       c.save();
-      c.fillStyle = `rgba(4, 6, 12, ${Math.min(0.55, s.midnightOverlay)})`;
+      c.fillStyle = `rgba(4, 6, 12, ${Math.min(0.45, s.midnightOverlay)})`;
       c.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
-      if (s.vipTimer > 0) {
-        if (s.vipAvatarUrl) {
-          drawCircularAvatar(c, s.vipAvatarUrl, s.vipName, LOGICAL_W / 2, LOGICAL_H * 0.33, 24, '#fde047');
-        }
-        c.textAlign = 'center';
-        c.shadowColor = 'rgba(245, 194, 107, 0.8)';
-        c.shadowBlur = 18;
-        c.fillStyle = '#fef3c7';
-        c.font = "800 28px 'Be Vietnam Pro', sans-serif";
-        c.fillText('00:00 GIAO THỪA', LOGICAL_W / 2, LOGICAL_H * 0.42);
-        c.shadowBlur = 0;
-        c.fillStyle = '#fde047';
-        c.font = "600 13px 'Be Vietnam Pro', sans-serif";
-        c.fillText(`Chúc Mừng Năm Mới • VIP ${s.vipName}`, LOGICAL_W / 2, LOGICAL_H * 0.465);
-      }
       c.restore();
     }
 
@@ -1806,6 +2018,202 @@ export class TetBanhChungGame {
       c.fillText(f.text, f.x, f.y);
       c.restore();
     }
+
+    c.restore();
+  }
+
+  drawVipSpotlightWorld(pot, now) {
+    const vip = this.state.vipSpotlight;
+    if (!vip) return;
+    const c = this.ctx;
+    const elapsed = vip.duration - vip.timer;
+    const fadeIn = Math.min(1, elapsed / 0.25);
+    const fadeOut = Math.min(1, vip.timer / 0.55);
+    const alpha = Math.max(0, Math.min(fadeIn, fadeOut));
+    if (alpha <= 0.01) return;
+
+    const pos = vip.defenderRef
+      ? this.getDefenderPos(pot, vip.defenderRef, 0)
+      : { x: pot.x, y: pot.y - 36, scale: 1 };
+    const vx = pos.x;
+    const vy = pos.y - 4 * (pos.scale || 1);
+
+    c.save();
+    // Dim surroundings subtly outside spotlight beam
+    if (!this.state.transparentBg) {
+      const dim = c.createRadialGradient(vx, vy, 24, vx, vy, 128);
+      dim.addColorStop(0, 'rgba(4, 3, 10, 0)');
+      dim.addColorStop(0.55, `rgba(6, 4, 14, ${0.32 * alpha})`);
+      dim.addColorStop(1, `rgba(4, 3, 10, ${0.64 * alpha})`);
+      c.fillStyle = dim;
+      c.fillRect(-100, -100, LOGICAL_W + 200, LOGICAL_H + 200);
+    }
+
+    // Sweeping stage spotlight beams onto the VIP character
+    c.save();
+    c.globalCompositeOperation = 'lighter';
+    for (const dir of [-1, 1]) {
+      const sway = Math.sin(now * 2.8 + dir) * 14;
+      const topX = vx + dir * 74 + sway;
+      const topY = -40;
+      const beam = c.createLinearGradient(topX, topY, vx, vy + 18);
+      beam.addColorStop(0, 'rgba(253, 224, 71, 0)');
+      beam.addColorStop(0.45, vip.side === 'chaos'
+        ? `rgba(251, 113, 133, ${0.14 * alpha})`
+        : `rgba(253, 224, 71, ${0.16 * alpha})`);
+      beam.addColorStop(1, `rgba(254, 249, 195, ${0.36 * alpha})`);
+      c.fillStyle = beam;
+      c.beginPath();
+      c.moveTo(topX - 6, topY);
+      c.lineTo(topX + 6, topY);
+      c.lineTo(vx + 22, vy + 16);
+      c.lineTo(vx - 22, vy + 16);
+      c.closePath();
+      c.fill();
+    }
+
+    // Glowing VIP aura behind zoomed character
+    const aura = c.createRadialGradient(vx, vy, 4, vx, vy, 30);
+    aura.addColorStop(0, `rgba(254, 240, 138, ${0.58 * alpha})`);
+    aura.addColorStop(0.6, `rgba(245, 158, 11, ${0.24 * alpha})`);
+    aura.addColorStop(1, 'rgba(245, 158, 11, 0)');
+    c.fillStyle = aura;
+    c.beginPath();
+    c.arc(vx, vy, 30, 0, Math.PI * 2);
+    c.fill();
+    c.restore();
+
+    // Rotating golden VIP pedestal ring beneath villager
+    const pulseR = 16 + Math.sin(now * 6) * 1.4;
+    c.strokeStyle = `rgba(253, 224, 71, ${0.9 * alpha})`;
+    c.lineWidth = 1.6;
+    c.setLineDash([6, 4]);
+    c.beginPath();
+    c.ellipse(vx, pos.y + 11 * (pos.scale || 1), pulseR, pulseR * 0.42, 0, now * 2.5, now * 2.5 + Math.PI * 2);
+    c.stroke();
+    c.setLineDash([]);
+
+    for (let k = 0; k < 4; k++) {
+      const a = now * 3 + (k * Math.PI) / 2;
+      const ox = vx + Math.cos(a) * (pulseR + 2);
+      const oy = pos.y + 11 * (pos.scale || 1) + Math.sin(a) * ((pulseR + 2) * 0.42);
+      c.fillStyle = `rgba(254, 240, 138, ${0.92 * alpha})`;
+      c.beginPath();
+      c.arc(ox, oy, 1.8, 0, Math.PI * 2);
+      c.fill();
+    }
+
+    // Large glowing VIP crown + name plate directly highlighting the zoomed character
+    const sc = pos.scale || 1;
+    drawGoldenCrown(c, vx, pos.y - 20 * sc, 15 * sc, 9.5 * sc);
+
+    c.font = "800 8.5px 'Be Vietnam Pro', sans-serif";
+    const vipTag = `★ ${vip.name}`;
+    const tw = Math.ceil(c.measureText(vipTag).width) + 12;
+    const pillY = pos.y + 15 * sc;
+    c.globalAlpha = alpha;
+    c.fillStyle = 'rgba(22, 10, 12, 0.92)';
+    c.strokeStyle = vip.accent || '#fde047';
+    c.lineWidth = 1.2;
+    roundRect(c, vx - tw / 2, pillY, tw, 13, 6.5);
+    c.fill();
+    c.stroke();
+    c.fillStyle = '#fef08a';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(vipTag, vx, pillY + 7);
+    c.restore();
+  }
+
+  drawVipShowcaseCard(now) {
+    const vip = this.state.vipSpotlight;
+    if (!vip) return;
+    const c = this.ctx;
+    const elapsed = vip.duration - vip.timer;
+    const fadeIn = Math.min(1, elapsed / 0.22);
+    const fadeOut = Math.min(1, vip.timer / 0.45);
+    const alpha = Math.max(0, Math.min(fadeIn, fadeOut));
+    if (alpha <= 0.01) return;
+
+    const spring = elapsed < 0.28 ? 0.78 + 0.22 * (1 - Math.pow(1 - elapsed / 0.28, 3)) : 1.0;
+    const cardW = 258;
+    const cardH = 66;
+    const cx = LOGICAL_W * 0.5;
+    const cy = 236;
+
+    c.save();
+    c.globalAlpha = alpha;
+    c.translate(cx, cy);
+    c.scale(spring, spring);
+
+    // Royal dark lacquer card + animated gold border glow
+    c.shadowColor = vip.side === 'chaos' ? 'rgba(244, 63, 94, 0.55)' : 'rgba(250, 204, 21, 0.55)';
+    c.shadowBlur = 18;
+    const bgGrad = c.createLinearGradient(-cardW / 2, -cardH / 2, cardW / 2, cardH / 2);
+    bgGrad.addColorStop(0, vip.side === 'chaos' ? 'rgba(48, 12, 24, 0.92)' : 'rgba(30, 14, 10, 0.92)');
+    bgGrad.addColorStop(0.5, 'rgba(18, 14, 24, 0.94)');
+    bgGrad.addColorStop(1, vip.side === 'chaos' ? 'rgba(32, 10, 28, 0.92)' : 'rgba(42, 22, 8, 0.92)');
+    c.fillStyle = bgGrad;
+    roundRect(c, -cardW / 2, -cardH / 2, cardW, cardH, 16);
+    c.fill();
+    c.shadowBlur = 0;
+
+    c.strokeStyle = vip.accent || '#fde047';
+    c.lineWidth = 1.6;
+    roundRect(c, -cardW / 2, -cardH / 2, cardW, cardH, 16);
+    c.stroke();
+
+    // Sweeping golden highlight shimmer across card
+    const sheenX = -cardW * 0.6 + ((now * 140) % (cardW * 1.4));
+    c.save();
+    roundRect(c, -cardW / 2, -cardH / 2, cardW, cardH, 16);
+    c.clip();
+    const sheen = c.createLinearGradient(sheenX - 24, -cardH / 2, sheenX + 24, cardH / 2);
+    sheen.addColorStop(0, 'rgba(255, 255, 255, 0)');
+    sheen.addColorStop(0.5, 'rgba(254, 240, 138, 0.14)');
+    sheen.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    c.fillStyle = sheen;
+    c.fillRect(-cardW / 2, -cardH / 2, cardW, cardH);
+    c.restore();
+
+    // Rotating starburst rays behind VIP avatar
+    const avX = -cardW / 2 + 34;
+    const avY = 3;
+    c.save();
+    c.translate(avX, avY);
+    c.rotate(now * 1.6);
+    c.fillStyle = 'rgba(253, 224, 71, 0.22)';
+    for (let i = 0; i < 8; i++) {
+      c.rotate(Math.PI / 4);
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.lineTo(-4, -29);
+      c.lineTo(4, -29);
+      c.closePath();
+      c.fill();
+    }
+    c.restore();
+
+    drawCircularAvatar(c, vip.avatarUrl, vip.name, avX, avY, 20, vip.accent || '#fde047');
+    drawGoldenCrown(c, avX, avY - 23, 18, 11);
+
+    // Tier pill + User name + Gift shoutout
+    const textX = avX + 30;
+    const tierTitle = vip.isMidnight ? `00:00 GIAO THỪA • ${vip.tier}` : vip.tier;
+    c.textAlign = 'left';
+    c.textBaseline = 'middle';
+    c.font = "800 8.5px 'Be Vietnam Pro', sans-serif";
+    c.fillStyle = vip.accent || '#fde047';
+    c.fillText(`👑 ${tierTitle}`, textX, -17);
+
+    c.font = "800 13.5px 'Be Vietnam Pro', sans-serif";
+    c.fillStyle = '#ffffff';
+    const maxName = vip.name.length > 18 ? `${vip.name.slice(0, 17)}…` : vip.name;
+    c.fillText(maxName, textX, 1);
+
+    c.font = "600 9.5px 'Be Vietnam Pro', sans-serif";
+    c.fillStyle = '#fde68a';
+    c.fillText(`Tặng ${vip.giftName} • ${vip.coins.toLocaleString('vi-VN')} Xu`, textX, 18);
 
     c.restore();
   }
@@ -2088,8 +2496,10 @@ export class TetBanhChungGame {
       // Head = Real TikTok circular avatar (or clean initial badge)
       drawCircularAvatar(c, d.avatarUrl, d.name, x, y - 8.2 * sc, 7.4 * sc, ringColor);
 
-      // Tiny gold crown/star accent for real TikTok viewers
-      if (d.isReal) {
+      // VIP golden crown hovering over generous viewers (>= 5 Xu), or star for real viewers
+      if ((d.vipCrownTimer || 0) > 0 && !(this.state.vipSpotlight?.defenderRef === d)) {
+        drawGoldenCrown(c, x, y - 18.2 * sc, 11.5 * sc, 7.5 * sc);
+      } else if (d.isReal) {
         c.fillStyle = '#fde047';
         c.beginPath();
         c.arc(x + 5.6 * sc, y - 13.8 * sc, 2.0 * sc, 0, Math.PI * 2);
