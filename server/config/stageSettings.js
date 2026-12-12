@@ -20,6 +20,7 @@ const ALLOWED_VOICES = new Set([
 ]);
 const ALLOWED_PETAL_LEVELS = new Set(['off', 'low', 'medium', 'high']);
 const ALLOWED_BOT_SPEEDS = new Set(['slow', 'medium', 'fast']);
+const ALLOWED_BGM_TRACKS = new Set(['tet_remix', 'tet_dong_day', 'tet_que_em', 'synth_lan', 'custom']);
 
 export const DEFAULT_STAGE_SETTINGS = {
   transparentBg: false,
@@ -33,6 +34,8 @@ export const DEFAULT_STAGE_SETTINGS = {
   sfxVolume: 80,
   bgmEnabled: true,
   bgmVolume: 45,
+  bgmTrack: 'tet_remix',
+  bgmCustomUrl: '',
   aiVoiceEnabled: false,
   voiceName: 'hoaimy',
   voiceVolume: 95,
@@ -83,6 +86,13 @@ function normalizeSettings(raw, base = DEFAULT_STAGE_SETTINGS) {
   if (raw.sfxVolume !== undefined) next.sfxVolume = clampInt(raw.sfxVolume, 0, 100, base.sfxVolume);
   if (typeof raw.bgmEnabled === 'boolean') next.bgmEnabled = raw.bgmEnabled;
   if (raw.bgmVolume !== undefined) next.bgmVolume = clampInt(raw.bgmVolume, 0, 100, base.bgmVolume);
+  if (ALLOWED_BGM_TRACKS.has(raw.bgmTrack)) next.bgmTrack = raw.bgmTrack;
+  if (typeof raw.bgmCustomUrl === 'string') {
+    const u = raw.bgmCustomUrl.trim().slice(0, 500);
+    if (u === '' || /^https?:\/\//i.test(u) || u.startsWith('/audio/')) {
+      next.bgmCustomUrl = u;
+    }
+  }
   if (typeof raw.aiVoiceEnabled === 'boolean') next.aiVoiceEnabled = raw.aiVoiceEnabled;
   if (ALLOWED_VOICES.has(raw.voiceName)) next.voiceName = raw.voiceName;
   if (raw.voiceVolume !== undefined) next.voiceVolume = clampInt(raw.voiceVolume, 0, 100, base.voiceVolume);

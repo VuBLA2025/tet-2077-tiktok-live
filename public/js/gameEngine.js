@@ -1,5 +1,5 @@
-import { drawCircularAvatar, loadAvatar } from './avatarCache.js?v=15';
-import { preloadSprites, getSprite, drawCenteredSprite } from './spriteAtlas.js?v=15';
+import { drawCircularAvatar, loadAvatar } from './avatarCache.js?v=16';
+import { preloadSprites, getSprite, drawCenteredSprite } from './spriteAtlas.js?v=16';
 
 function drawGoldenCrown(c, cx, cy, width = 14, height = 9) {
   const hw = width * 0.5;

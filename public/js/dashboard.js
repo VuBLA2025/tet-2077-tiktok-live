@@ -1,4 +1,4 @@
-import { pickAvatarColor, resolveSafeAvatarSrc } from './avatarCache.js?v=15';
+import { pickAvatarColor, resolveSafeAvatarSrc } from './avatarCache.js?v=16';
 
 const socket = typeof window.io === 'function' ? window.io() : null;
 
@@ -72,6 +72,8 @@ const el = {
   sfxVolumeVal: document.getElementById('sfxVolumeVal'),
   bgmVolumeRange: document.getElementById('bgmVolumeRange'),
   bgmVolumeVal: document.getElementById('bgmVolumeVal'),
+  bgmTrackSelect: document.getElementById('bgmTrackSelect'),
+  bgmCustomUrlInput: document.getElementById('bgmCustomUrlInput'),
   voiceVolumeRange: document.getElementById('voiceVolumeRange'),
   voiceVolumeVal: document.getElementById('voiceVolumeVal'),
   chkShowComments: document.getElementById('chkShowComments'),
@@ -243,6 +245,12 @@ function syncSettingsUI(s) {
   if (el.bgmVolumeRange && el.bgmVolumeVal) {
     el.bgmVolumeRange.value = String(s.bgmVolume ?? 45);
     el.bgmVolumeVal.textContent = `${s.bgmVolume ?? 45}%`;
+  }
+  if (el.bgmTrackSelect) {
+    el.bgmTrackSelect.value = s.bgmTrack || 'tet_remix';
+  }
+  if (el.bgmCustomUrlInput) {
+    el.bgmCustomUrlInput.value = s.bgmCustomUrl || '';
   }
   el.voiceVolumeRange.value = String(s.voiceVolume ?? 95);
   el.voiceVolumeVal.textContent = `${s.voiceVolume ?? 95}%`;
@@ -560,6 +568,23 @@ el.bgmVolumeRange?.addEventListener('input', (e) => {
   const val = Number(e.target.value);
   if (el.bgmVolumeVal) el.bgmVolumeVal.textContent = `${val}%`;
   pushSettingsPatch({ bgmVolume: val });
+});
+el.bgmTrackSelect?.addEventListener('change', (e) => {
+  pushSettingsPatch({ bgmTrack: e.target.value });
+});
+el.bgmCustomUrlInput?.addEventListener('change', (e) => {
+  const url = e.target.value.trim();
+  if (url && !/^https?:\/\//i.test(url) && !url.startsWith('/audio/')) {
+    showToast('Link MP3 phải bắt đầu bằng https:// hoặc http://', 'error');
+    return;
+  }
+  const patch = { bgmCustomUrl: url };
+  if (url) {
+    patch.bgmTrack = 'custom';
+    if (el.bgmTrackSelect) el.bgmTrackSelect.value = 'custom';
+  }
+  pushSettingsPatch(patch);
+  showToast(url ? 'Đã cập nhật link nhạc nền MP3' : 'Đã xóa link nhạc nền tùy chọn', 'success');
 });
 el.voiceVolumeRange.addEventListener('input', (e) => {
   const val = Number(e.target.value);

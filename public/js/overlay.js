@@ -1,7 +1,7 @@
-import { pickAvatarColor, resolveSafeAvatarSrc } from './avatarCache.js?v=15';
-import { SoundFXController } from './soundFx.js?v=15';
-import { AIVoiceController } from './aiVoice.js?v=15';
-import { TetBanhChungGame } from './gameEngine.js?v=15';
+import { pickAvatarColor, resolveSafeAvatarSrc } from './avatarCache.js?v=16';
+import { SoundFXController } from './soundFx.js?v=16';
+import { AIVoiceController } from './aiVoice.js?v=16';
+import { TetBanhChungGame } from './gameEngine.js?v=16';
 
 const params = new URLSearchParams(window.location.search);
 const isPreview = params.get('preview') === '1';
@@ -238,6 +238,12 @@ function applyStageSettings(raw) {
 
   if (typeof raw.sfxEnabled === 'boolean') soundFx.setEnabled(raw.sfxEnabled);
   if (raw.sfxVolume !== undefined) soundFx.setVolume(raw.sfxVolume);
+  if (raw.bgmTrack !== undefined || raw.bgmCustomUrl !== undefined) {
+    soundFx.setBgmTrack(
+      raw.bgmTrack || currentSettings.bgmTrack || 'tet_remix',
+      raw.bgmCustomUrl !== undefined ? raw.bgmCustomUrl : currentSettings.bgmCustomUrl
+    );
+  }
   if (typeof raw.bgmEnabled === 'boolean') soundFx.setBgmEnabled(raw.bgmEnabled);
   if (raw.bgmVolume !== undefined) soundFx.setBgmVolume(raw.bgmVolume);
 

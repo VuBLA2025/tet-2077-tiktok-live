@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/control-panel.css?v=15">
+  <link rel="stylesheet" href="/css/control-panel.css?v=16">
 </head>
 <body>
   <div id="toastRegion" role="region" aria-label="Thông báo" aria-live="polite" class="toast-region"></div>
@@ -298,6 +298,23 @@
         </div>
       </div>
 
+      <div class="grid2" style="margin-top: 12px;">
+        <div class="field">
+          <label for="bgmTrackSelect">Chọn nhạc nền Tết</label>
+          <select id="bgmTrackSelect">
+            <option value="tet_remix" selected>🇻🇳 Ngày Tết Quê Em Remix (Sôi động - mặc định)</option>
+            <option value="tet_dong_day">🇻🇳 Tết Đong Đầy (Nhạc Xuân trẻ trung)</option>
+            <option value="tet_que_em">🇻🇳 Ngày Tết Quê Em (Truyền thống rộn ràng)</option>
+            <option value="synth_lan">🥁 Trống Lân Điện Tử 132 BPM (Không bản quyền)</option>
+            <option value="custom">🔗 Link nhạc MP3 tự nhập</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="bgmCustomUrlInput">Link MP3 tùy chọn (https://...)</label>
+          <input id="bgmCustomUrlInput" type="url" maxlength="500" placeholder="https://.../nhac-tet.mp3">
+        </div>
+      </div>
+
       <hr class="sub-divider">
       <div class="sub-heading">Hiển thị các bảng trên màn hình phát dọc 9:16</div>
       <div class="check-grid" style="margin-top: 6px;">
@@ -397,6 +414,6 @@
     </section>
   </main>
 
-  <script type="module" src="/js/dashboard.js?v=15"></script>
+  <script type="module" src="/js/dashboard.js?v=16"></script>
 </body>
 </html>

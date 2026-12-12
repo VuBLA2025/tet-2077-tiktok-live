@@ -1,4 +1,4 @@
-// Festive 132 BPM Tết Lân-Sư-Rồng + Pentatonic Electronic Groove (64 16th-note steps = 4 bars in D Major Pentatonic)
+// Festive 132 BPM Tết Lân-Sư-Rồng + Pentatonic Electronic Groove (backup / copyright-free synth)
 const BGM_STEPS = Array.from({ length: 64 }, (_, i) => i);
 
 const LEAD_MELODY = [
@@ -38,6 +38,12 @@ const CHORD_STABS = {
   58: ['A3', 'E4', 'A4']
 };
 
+const BGM_TRACK_URLS = {
+  tet_remix: '/audio/ngay-tet-que-em-remix.mp3',
+  tet_dong_day: '/audio/tet-dong-day.mp3',
+  tet_que_em: '/audio/ngay-tet-que-em.mp3'
+};
+
 export class SoundFXController {
   constructor() {
     this.enabled = false;
@@ -46,8 +52,15 @@ export class SoundFXController {
     this.volumePct = 80;
     this.bgmEnabled = true;
     this.bgmVolumePct = 45;
+    this.bgmTrack = 'tet_remix';
+    this.bgmCustomUrl = '';
     this.bgmPlaying = false;
     this.bgmDucked = false;
+    this.bgmNeedsGesture = false;
+
+    this.bgmAudio = null;
+    this.bgmAudioSrc = '';
+    this.bgmVolumeTimer = null;
 
     this.sfxGain = null;
     this.bgmGain = null;
@@ -61,6 +74,46 @@ export class SoundFXController {
     this.onChange = null;
   }
 
+  resolveBgmUrl() {
+    if (this.bgmTrack === 'synth_lan') return null;
+    if (this.bgmTrack === 'custom') {
+      const u = String(this.bgmCustomUrl || '').trim();
+      return u || BGM_TRACK_URLS.tet_remix;
+    }
+    return BGM_TRACK_URLS[this.bgmTrack] || BGM_TRACK_URLS.tet_remix;
+  }
+
+  getTargetBgmGain() {
+    const pct = Math.max(0, Math.min(100, this.bgmVolumePct));
+    if (pct <= 0) return 0;
+    const duck = this.bgmDucked ? 0.24 : 1.0;
+    return Math.max(0, Math.min(1, Math.pow(pct / 100, 1.25) * duck));
+  }
+
+  ensureBgmAudio(url) {
+    if (!this.bgmAudio) {
+      this.bgmAudio = new Audio();
+      this.bgmAudio.loop = true;
+      this.bgmAudio.preload = 'auto';
+      this.bgmAudio.volume = this.getTargetBgmGain();
+      this.bgmAudio.addEventListener('error', () => {
+        if (this.bgmAudioSrc !== BGM_TRACK_URLS.tet_remix) {
+          this.bgmTrack = 'tet_remix';
+          this.ensureBgmAudio(BGM_TRACK_URLS.tet_remix);
+          if (this.bgmEnabled && !this.muted) {
+            this.bgmAudio.play().catch(() => {});
+          }
+        }
+      });
+    }
+    if (this.bgmAudioSrc !== url) {
+      this.bgmAudioSrc = url;
+      this.bgmAudio.src = url;
+      this.bgmAudio.load();
+    }
+    return this.bgmAudio;
+  }
+
   applySfxVolume() {
     if (!this.ready || !this.sfxGain) return;
     const pct = Math.max(0, Math.min(100, this.volumePct));
@@ -71,13 +124,38 @@ export class SoundFXController {
   }
 
   applyBgmVolume() {
-    if (!this.ready || !this.bgmGain) return;
-    const pct = Math.max(0, Math.min(100, this.bgmVolumePct));
-    const duckFactor = this.bgmDucked ? 0.32 : 1.0;
-    const gain = pct <= 0 ? 0 : Math.pow(pct / 100, 1.5) * duckFactor * 0.85;
-    try {
-      this.bgmGain.gain.rampTo(gain, 0.25);
-    } catch {}
+    const target = this.getTargetBgmGain();
+
+    if (this.bgmAudio) {
+      if (this.bgmVolumeTimer) {
+        clearInterval(this.bgmVolumeTimer);
+        this.bgmVolumeTimer = null;
+      }
+      const startVol = Number.isFinite(this.bgmAudio.volume) ? this.bgmAudio.volume : target;
+      const diff = target - startVol;
+      if (Math.abs(diff) < 0.015) {
+        this.bgmAudio.volume = target;
+      } else {
+        let step = 0;
+        const steps = 9;
+        this.bgmVolumeTimer = setInterval(() => {
+          step += 1;
+          if (!this.bgmAudio || step >= steps) {
+            if (this.bgmAudio) this.bgmAudio.volume = target;
+            clearInterval(this.bgmVolumeTimer);
+            this.bgmVolumeTimer = null;
+            return;
+          }
+          this.bgmAudio.volume = Math.max(0, Math.min(1, startVol + (diff * step) / steps));
+        }, 25);
+      }
+    }
+
+    if (this.ready && this.bgmGain) {
+      try {
+        this.bgmGain.gain.rampTo(target * 0.85, 0.25);
+      } catch {}
+    }
   }
 
   applyVolume() {
@@ -140,7 +218,6 @@ export class SoundFXController {
       }).connect(this.sfxGain);
       this.bass.volume.value = -10;
 
-      // BGM instrument rig (Lân drum + festive upbeat synth groove)
       const bgmKick = new Tone.MembraneSynth({
         pitchDecay: 0.045,
         octaves: 4,
@@ -197,21 +274,18 @@ export class SoundFXController {
       Tone.Transport.bpm.value = 132;
       this.bgmSequence = new Tone.Sequence(
         (time, step) => {
-          if (!this.bgmEnabled || this.muted || !this.bgmPlaying) return;
+          if (!this.bgmEnabled || this.muted || !this.bgmPlaying || this.resolveBgmUrl() !== null) return;
           const barStep = step % 16;
 
-          // Four-on-the-floor kick + lion drum fill at end of each bar
           if (barStep % 4 === 0 || barStep === 14 || barStep === 15) {
             const kickPitch = barStep >= 14 ? 'G1' : 'C1';
             bgmKick.triggerAttackRelease(kickPitch, '16n', time, barStep >= 14 ? 0.72 : 0.95);
           }
 
-          // Festive clap/cymbal snap on backbeats + upbeat push
           if (barStep === 4 || barStep === 12 || step === 30 || step === 62) {
             bgmSnare.triggerAttackRelease('16n', time, 0.8);
           }
 
-          // Driving 8th / off-beat 16th hi-hats
           if (step % 2 === 1) {
             bgmHat.triggerAttackRelease('32n', time, barStep % 4 === 2 ? 0.75 : 0.45);
           }
@@ -237,7 +311,7 @@ export class SoundFXController {
 
       this.ready = true;
       this.applyVolume();
-      if (this.bgmEnabled && !this.muted) {
+      if (this.bgmEnabled && !this.muted && this.resolveBgmUrl() === null) {
         this.startBgm();
       }
     } catch {
@@ -246,8 +320,35 @@ export class SoundFXController {
   }
 
   startBgm() {
-    if (!this.ready || !this.bgmSequence || this.muted || !this.bgmEnabled) return;
-    if (this.bgmPlaying) return;
+    if (this.muted || !this.bgmEnabled) return;
+
+    const url = this.resolveBgmUrl();
+    if (url) {
+      try { this.bgmSequence?.stop(); } catch {}
+      const audio = this.ensureBgmAudio(url);
+      this.applyBgmVolume();
+      this.bgmPlaying = true;
+      const playPromise = audio.play();
+      if (playPromise && typeof playPromise.then === 'function') {
+        playPromise
+          .then(() => {
+            this.bgmNeedsGesture = false;
+          })
+          .catch(() => {
+            this.bgmNeedsGesture = true;
+          });
+      }
+      return;
+    }
+
+    if (this.bgmAudio) {
+      try { this.bgmAudio.pause(); } catch {}
+    }
+    if (!this.ready) {
+      this.init();
+      return;
+    }
+    if (!this.bgmSequence || this.bgmPlaying) return;
     try {
       const Tone = window.Tone;
       Tone.Transport.bpm.value = 132;
@@ -256,13 +357,17 @@ export class SoundFXController {
       }
       this.bgmSequence.start(0);
       this.bgmPlaying = true;
+      this.bgmNeedsGesture = false;
       this.applyBgmVolume();
     } catch {}
   }
 
   stopBgm() {
-    if (!this.bgmPlaying) return;
     this.bgmPlaying = false;
+    this.bgmNeedsGesture = false;
+    if (this.bgmAudio) {
+      try { this.bgmAudio.pause(); } catch {}
+    }
     try {
       this.bgmSequence?.stop();
     } catch {}
@@ -270,21 +375,21 @@ export class SoundFXController {
 
   unlockIfNeeded() {
     if (this.muted) return;
-    if (!this.enabled && !this.bgmEnabled) return;
-    if (!this.ready) {
+    const usesSynthBgm = this.bgmEnabled && this.resolveBgmUrl() === null;
+    if ((this.enabled || usesSynthBgm) && !this.ready) {
       this.init();
-      return;
+    } else if (this.enabled || usesSynthBgm) {
+      try {
+        const ctx = window.Tone?.context;
+        if (ctx && ctx.state === 'suspended') {
+          ctx.resume?.().catch(() => {});
+        }
+      } catch {}
     }
-    try {
-      const ctx = window.Tone?.context;
-      if (ctx && ctx.state === 'suspended') {
-        ctx.resume?.().then(() => {
-          if (this.bgmEnabled && !this.muted) this.startBgm();
-        }).catch(() => {});
-      } else if (this.bgmEnabled && !this.muted && !this.bgmPlaying) {
-        this.startBgm();
-      }
-    } catch {}
+
+    if (this.bgmEnabled && !this.muted && (this.bgmNeedsGesture || !this.bgmPlaying || this.bgmAudio?.paused)) {
+      this.startBgm();
+    }
   }
 
   setMuted(muted) {
@@ -292,7 +397,7 @@ export class SoundFXController {
     if (this.muted) {
       this.stopBgm();
     } else if (this.bgmEnabled) {
-      this.unlockIfNeeded();
+      this.startBgm();
     }
   }
 
@@ -312,15 +417,23 @@ export class SoundFXController {
       return this.bgmEnabled;
     }
     if (this.bgmEnabled) {
-      if (!this.ready) {
-        this.init();
-      } else {
-        this.startBgm();
-      }
+      this.startBgm();
     } else {
       this.stopBgm();
     }
     return this.bgmEnabled;
+  }
+
+  setBgmTrack(track, customUrl = undefined) {
+    const nextTrack = track || 'tet_remix';
+    const nextCustom = customUrl !== undefined ? String(customUrl || '').trim() : this.bgmCustomUrl;
+    const changed = nextTrack !== this.bgmTrack || nextCustom !== this.bgmCustomUrl;
+    this.bgmTrack = nextTrack;
+    this.bgmCustomUrl = nextCustom;
+    if (changed && this.bgmEnabled && !this.muted) {
+      this.bgmPlaying = false;
+      this.startBgm();
+    }
   }
 
   toggle() {
