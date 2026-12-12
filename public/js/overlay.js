@@ -1,7 +1,7 @@
-import { pickAvatarColor, resolveSafeAvatarSrc } from './avatarCache.js?v=16';
-import { SoundFXController } from './soundFx.js?v=16';
-import { AIVoiceController } from './aiVoice.js?v=16';
-import { TetBanhChungGame } from './gameEngine.js?v=16';
+import { pickAvatarColor, resolveSafeAvatarSrc } from './avatarCache.js?v=17';
+import { SoundFXController } from './soundFx.js?v=17';
+import { AIVoiceController } from './aiVoice.js?v=17';
+import { TetBanhChungGame } from './gameEngine.js?v=17';
 
 const params = new URLSearchParams(window.location.search);
 const isPreview = params.get('preview') === '1';
@@ -342,25 +342,103 @@ function clearAutoRestartTimers() {
   autoRestartNote.textContent = '';
 }
 
-function showEndModal({ victory, fortune, kills, totalCoins }) {
+function renderWinnerPodium(winningSide = 'guard', winningTop3 = []) {
+  const boxEl = document.getElementById('winnerPodiumBox');
+  const headerEl = document.getElementById('winnerPodiumHeader');
+  const gridEl = document.getElementById('winnerPodiumGrid');
+  if (!boxEl || !headerEl || !gridEl) return;
+
+  const isGuard = winningSide !== 'attack';
+  boxEl.className = isGuard
+    ? 'rounded-2xl p-2.5 mb-3 border border-emerald-400/40 bg-emerald-950/55 text-center'
+    : 'rounded-2xl p-2.5 mb-3 border border-rose-400/45 bg-rose-950/60 text-center';
+  headerEl.className = isGuard
+    ? 'text-[10px] font-extrabold uppercase tracking-wider text-emerald-300 mb-2'
+    : 'text-[10px] font-extrabold uppercase tracking-wider text-rose-300 mb-2';
+  headerEl.textContent = isGuard
+    ? '🛡️ VINH DANH TOP 3 BÊN THỦ THẮNG CUỘC'
+    : '⚔️ VINH DANH TOP 3 BÊN TẤN CÔNG THẮNG CUỘC';
+
+  if (!Array.isArray(winningTop3) || winningTop3.length === 0) {
+    gridEl.className = '';
+    gridEl.innerHTML = '<div class="text-[11px] text-zinc-400 py-1">Chưa có người xem đóng góp cho phe này trong ván vừa rồi.</div>';
+    return;
+  }
+
+  gridEl.className = 'podium-grid';
+  const order = [
+    { rank: 2, data: winningTop3[1] || null },
+    { rank: 1, data: winningTop3[0] || null },
+    { rank: 3, data: winningTop3[2] || null }
+  ];
+
+  gridEl.innerHTML = order
+    .map(({ rank, data }) => {
+      const rankCls = `podium-rank-${rank}`;
+      if (!data) {
+        return `
+          <div class="podium-slot ${rankCls} is-empty">
+            <div class="w-8 h-8 rounded-full border border-white/15 bg-white/5 flex items-center justify-center text-[10px] font-bold text-zinc-500">—</div>
+            <div class="podium-pedestal">
+              <span class="podium-rank-pill">TOP ${rank}</span>
+              <div class="text-[9.5px] text-zinc-400 truncate w-full px-1">Trống</div>
+            </div>
+          </div>
+        `;
+      }
+
+      const avatarSize = rank === 1 ? 'w-11 h-11 border-2 border-amber-300 shadow-lg' : 'w-9 h-9';
+      const avatarText = rank === 1 ? 'text-sm' : 'text-xs';
+      const scoreText = data.coins > 0
+        ? `${Number(data.coins).toLocaleString('vi-VN')} Xu`
+        : `${Number(data.likes || 0).toLocaleString('vi-VN')} ❤️`;
+      const scoreCls = rank === 1 ? 'text-amber-300' : (isGuard ? 'text-emerald-200' : 'text-rose-200');
+
+      return `
+        <div class="podium-slot ${rankCls}">
+          ${rank === 1 ? '<div class="podium-crown" aria-hidden="true">👑</div>' : ''}
+          ${renderAvatarBadge(data.name, data.avatarUrl, avatarSize, avatarText)}
+          <div class="podium-pedestal">
+            <span class="podium-rank-pill">TOP ${rank}</span>
+            <div class="text-[10.5px] font-bold text-white truncate w-full px-0.5">${escapeHtml(data.name)}</div>
+            <div class="font-mono text-[9.5px] font-bold ${scoreCls}">${escapeHtml(scoreText)}</div>
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+}
+
+function showEndModal({ victory, winningSide, winningTop3, fortune, kills, totalCoins }) {
   clearAutoRestartTimers();
   document.getElementById('fortuneTitle').textContent = fortune.title;
   document.getElementById('fortuneText').textContent = fortune.text;
   document.getElementById('statKillsEnd').textContent = String(kills);
   document.getElementById('statCoinsEnd').textContent = `${totalCoins.toLocaleString('vi-VN')} Xu`;
 
+  const badgeEl = document.getElementById('endBadge');
   const titleEl = document.getElementById('endTitle');
   const subEl = document.getElementById('endSubtitle');
 
   if (victory) {
+    if (badgeEl) {
+      badgeEl.textContent = '🛡️ PHE THỦ ĐẠI THẮNG';
+      badgeEl.className = 'inline-block px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-[10px] font-bold uppercase tracking-widest text-emerald-300 mb-1.5';
+    }
     titleEl.textContent = 'Bánh Chưng Đã Chín Tới!';
-    titleEl.className = 'text-xl font-extrabold text-amber-200 tracking-tight mb-1.5';
+    titleEl.className = 'text-lg font-extrabold text-amber-200 tracking-tight mb-1';
     subEl.textContent = 'Cả phòng Live đã giữ lửa thành công qua đêm Giao Thừa ấm áp và trọn vẹn!';
   } else {
+    if (badgeEl) {
+      badgeEl.textContent = '⚔️ PHE TẤN CÔNG THẮNG CUỘC';
+      badgeEl.className = 'inline-block px-3 py-1 rounded-full bg-rose-500/20 border border-rose-400/45 text-[10px] font-bold uppercase tracking-widest text-rose-300 mb-1.5';
+    }
     titleEl.textContent = 'Bếp Lửa Đã Tắt!';
-    titleEl.className = 'text-xl font-extrabold text-rose-400 tracking-tight mb-1.5';
+    titleEl.className = 'text-lg font-extrabold text-rose-400 tracking-tight mb-1';
     subEl.textContent = 'Cô Hàng Xóm và đám Deadline áp đảo quá mạnh. Bắc lại nồi mới phục thù ngay thôi!';
   }
+
+  renderWinnerPodium(winningSide || (victory ? 'guard' : 'attack'), winningTop3 || []);
 
   if (!endModal.open) endModal.showModal();
 

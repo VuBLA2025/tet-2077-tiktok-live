@@ -249,3 +249,84 @@ dialog::backdrop {
 ::-webkit-scrollbar { width: 5px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.15); border-radius: 99px; }
+
+/* End-of-round winner podium (Top 1, 2, 3) */
+.podium-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: 6px;
+}
+
+.podium-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+
+.podium-slot.is-empty {
+  opacity: 0.45;
+}
+
+.podium-crown {
+  font-size: 13px;
+  line-height: 1;
+  margin-bottom: 2px;
+  filter: drop-shadow(0 0 6px rgba(250, 204, 21, 0.65));
+}
+
+.podium-pedestal {
+  width: 100%;
+  margin-top: 4px;
+  padding: 5px 4px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.podium-rank-1 .podium-pedestal {
+  min-height: 58px;
+  background: linear-gradient(180deg, rgba(250, 204, 21, 0.24), rgba(180, 83, 9, 0.22));
+  border-color: rgba(253, 224, 71, 0.55);
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.18);
+}
+
+.podium-rank-2 .podium-pedestal {
+  min-height: 48px;
+  background: linear-gradient(180deg, rgba(226, 232, 240, 0.16), rgba(71, 85, 105, 0.18));
+  border-color: rgba(203, 213, 225, 0.4);
+}
+
+.podium-rank-3 .podium-pedestal {
+  min-height: 44px;
+  background: linear-gradient(180deg, rgba(251, 146, 60, 0.16), rgba(154, 52, 18, 0.18));
+  border-color: rgba(253, 186, 116, 0.36);
+}
+
+.podium-rank-pill {
+  font-size: 8.5px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 99px;
+  letter-spacing: 0.04em;
+}
+
+.podium-rank-1 .podium-rank-pill {
+  background: linear-gradient(135deg, #fde047, #d97706);
+  color: #1c0f06;
+}
+
+.podium-rank-2 .podium-rank-pill {
+  background: linear-gradient(135deg, #e2e8f0, #94a3b8);
+  color: #0f172a;
+}
+
+.podium-rank-3 .podium-rank-pill {
+  background: linear-gradient(135deg, #fdba74, #b45309);
+  color: #1c0f06;
+}

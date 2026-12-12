@@ -1,5 +1,5 @@
-import { drawCircularAvatar, loadAvatar } from './avatarCache.js?v=16';
-import { preloadSprites, getSprite, drawCenteredSprite } from './spriteAtlas.js?v=16';
+import { drawCircularAvatar, loadAvatar } from './avatarCache.js?v=17';
+import { preloadSprites, getSprite, drawCenteredSprite } from './spriteAtlas.js?v=17';
 
 function drawGoldenCrown(c, cx, cy, width = 14, height = 9) {
   const hw = width * 0.5;
@@ -343,6 +343,7 @@ export class TetBanhChungGame {
       totalCoins: 0,
       kills: 0,
       donors: {},
+      roundSideDonors: { guard: {}, attack: {} },
 
       defenders: [],
       enemies: [],
@@ -851,6 +852,7 @@ export class TetBanhChungGame {
     s.vipQueue = [];
     s.kills = 0;
     s.bossSpawnedAt30 = false;
+    s.roundSideDonors = { guard: {}, attack: {} };
 
     s.enemies = [];
     s.projectiles = [];
@@ -872,7 +874,7 @@ export class TetBanhChungGame {
     this.emitHud();
   }
 
-  recordDonor(name, coins, avatarUrl = '') {
+  recordDonor(name, coins, avatarUrl = '', side = 'guard') {
     if (coins <= 0) return;
     this.state.totalCoins += coins;
     const prev = this.state.donors[name] || { coins: 0, avatarUrl: '' };
@@ -880,6 +882,40 @@ export class TetBanhChungGame {
       coins: prev.coins + coins,
       avatarUrl: avatarUrl || prev.avatarUrl
     };
+    if (side === 'guard' || side === 'attack') {
+      const bucket = this.state.roundSideDonors[side];
+      const prevSide = bucket[name] || { coins: 0, likes: 0, avatarUrl: '' };
+      bucket[name] = {
+        coins: prevSide.coins + coins,
+        likes: prevSide.likes,
+        avatarUrl: avatarUrl || prevSide.avatarUrl
+      };
+    }
+  }
+
+  recordLikeContribution(name, likeCount = 1, avatarUrl = '') {
+    const add = Math.max(1, Number(likeCount) || 1);
+    const bucket = this.state.roundSideDonors.guard;
+    const prevSide = bucket[name] || { coins: 0, likes: 0, avatarUrl: '' };
+    bucket[name] = {
+      coins: prevSide.coins,
+      likes: prevSide.likes + add,
+      avatarUrl: avatarUrl || prevSide.avatarUrl
+    };
+  }
+
+  getTopSideDonors(side, limit = 3) {
+    const bucket = this.state.roundSideDonors?.[side] || {};
+    return Object.entries(bucket)
+      .map(([name, v]) => ({
+        name,
+        coins: Number(v?.coins || 0),
+        likes: Number(v?.likes || 0),
+        avatarUrl: v?.avatarUrl || ''
+      }))
+      .filter((d) => d.coins > 0 || d.likes > 0)
+      .sort((a, b) => b.coins - a.coins || b.likes - a.likes || a.name.localeCompare(b.name))
+      .slice(0, limit);
   }
 
   getTopDonorText() {
@@ -943,6 +979,7 @@ export class TetBanhChungGame {
       case 'like': {
         const addLikes = likeCount > 0 ? likeCount : Math.floor(6 + Math.random() * 14);
         s.likes += addLikes;
+        this.recordLikeContribution(user, addLikes, avatarUrl);
         s.fireBoostTimer = Math.min(s.fireBoostTimer + 2.5, 8);
         s.cookProgress = Math.min(100, s.cookProgress + 0.8);
         this.addDefender(user, null, avatarUrl, isRealViewer);
@@ -956,7 +993,7 @@ export class TetBanhChungGame {
 
       case 'firecracker': {
         const coinVal = Number.isFinite(Number(coins)) && Number(coins) > 0 ? Number(coins) : 1;
-        this.recordDonor(user, coinVal, avatarUrl);
+        this.recordDonor(user, coinVal, avatarUrl, 'guard');
         const shooter = this.addDefender(user, null, avatarUrl, isRealViewer);
         const shooterPos = shooter ? this.getDefenderPos(pot, shooter, 0) : { x: pot.x, y: pot.y - 16 };
         if (shooter) shooter.recoil = 0.45;
@@ -996,7 +1033,7 @@ export class TetBanhChungGame {
 
       case 'lion': {
         const coinVal = Number.isFinite(Number(coins)) && Number(coins) > 0 ? Number(coins) : 10;
-        this.recordDonor(user, coinVal, avatarUrl);
+        this.recordDonor(user, coinVal, avatarUrl, 'guard');
         const lionDef = this.addDefender(user, null, avatarUrl, isRealViewer);
         s.screenShake = Math.max(s.screenShake, 8);
         this.soundFx?.playLionDrum();
@@ -1022,7 +1059,7 @@ export class TetBanhChungGame {
 
       case 'carp': {
         const coinVal = Number.isFinite(Number(coins)) && Number(coins) > 0 ? Number(coins) : 99;
-        this.recordDonor(user, coinVal, avatarUrl);
+        this.recordDonor(user, coinVal, avatarUrl, 'guard');
         const carpDef = this.addDefender(user, null, avatarUrl, isRealViewer);
         s.screenShake = Math.max(s.screenShake, 10);
         this.soundFx?.playChime();
@@ -1050,7 +1087,7 @@ export class TetBanhChungGame {
 
       case 'fireworks': {
         const coinVal = Number.isFinite(Number(coins)) && Number(coins) > 0 ? Number(coins) : 500;
-        this.recordDonor(user, coinVal, avatarUrl);
+        this.recordDonor(user, coinVal, avatarUrl, 'guard');
         const fwDef = this.addDefender(user, null, avatarUrl, isRealViewer);
         s.screenShake = 14;
         s.midnightOverlay = 0.72;
@@ -1087,7 +1124,7 @@ export class TetBanhChungGame {
 
       case 'auntie': {
         const coinVal = Number.isFinite(Number(coins)) && Number(coins) > 0 ? Number(coins) : 15;
-        this.recordDonor(user, coinVal, avatarUrl);
+        this.recordDonor(user, coinVal, avatarUrl, 'attack');
         const auntieDef = this.addDefender(user, null, avatarUrl, isRealViewer);
         this.soundFx?.playBossAlert();
         s.screenShake = Math.max(s.screenShake, 6);
@@ -1105,7 +1142,7 @@ export class TetBanhChungGame {
 
       case 'boss_kpi': {
         const coinVal = Number.isFinite(Number(coins)) && Number(coins) > 0 ? Number(coins) : 30;
-        this.recordDonor(user, coinVal, avatarUrl);
+        this.recordDonor(user, coinVal, avatarUrl, 'attack');
         const kpiDef = this.addDefender(user, null, avatarUrl, isRealViewer);
         this.soundFx?.playBossAlert();
         s.screenShake = Math.max(s.screenShake, 9);
@@ -1124,7 +1161,7 @@ export class TetBanhChungGame {
 
       case 'mecha_nian': {
         const coinVal = Number.isFinite(Number(coins)) ? Number(coins) : 99;
-        this.recordDonor(user, coinVal, avatarUrl);
+        this.recordDonor(user, coinVal, avatarUrl, 'attack');
         const nianDef = coinVal > 0 ? this.addDefender(user, null, avatarUrl, isRealViewer) : null;
         this.soundFx?.playBossAlert();
         s.screenShake = 12;
@@ -1168,7 +1205,7 @@ export class TetBanhChungGame {
 
       case 'traffic_rush': {
         const coinVal = Number.isFinite(Number(coins)) && Number(coins) > 0 ? Number(coins) : 1;
-        this.recordDonor(user, coinVal, avatarUrl);
+        this.recordDonor(user, coinVal, avatarUrl, 'attack');
         const rushDef = this.addDefender(user, null, avatarUrl, isRealViewer);
         this.soundFx?.playBossAlert();
         s.screenShake = Math.max(s.screenShake, 4.5);
@@ -1467,18 +1504,24 @@ export class TetBanhChungGame {
     saveRoundStats(this.state.roundsWon, this.state.roundsLost);
 
     const fortune = FORTUNES[Math.floor(Math.random() * FORTUNES.length)];
+    const winningSide = victory ? 'guard' : 'attack';
+    const winningTop3 = this.getTopSideDonors(winningSide, 3);
+    const topNamesLine = winningTop3.length > 0
+      ? ` Vinh danh Top ${winningTop3.map((d, i) => `${i + 1} ${d.name}`).join(', ')} bên phe ${victory ? 'Thủ' : 'Tấn Công'}!`
+      : '';
+
     if (victory) {
       for (let i = 0; i < 6; i++) {
         setTimeout(() => this.launchRealisticFirework(LOGICAL_W * (0.18 + Math.random() * 0.64), LOGICAL_H * (0.16 + Math.random() * 0.25)), i * 280);
       }
       this.aiVoice?.enqueue(
-        'Chúc mừng cả phòng Live! Nồi bánh chưng đã chín thơm lừng đúng khoảnh khắc Giao Thừa! Chúc bà con một năm mới an khang thịnh vượng!',
+        `Chúc mừng cả phòng Live! Nồi bánh chưng đã chín thơm lừng đúng khoảnh khắc Giao Thừa!${topNamesLine} Chúc bà con năm mới an khang thịnh vượng!`,
         'celebrate',
         true
       );
     } else {
       this.aiVoice?.enqueue(
-        'Tiếc quá bà con ơi, nồi bánh chưng bị tắt lửa mất rồi! Mọi người chuẩn bị tinh thần nấu mẻ mới phục thù ngay nhé!',
+        `Tiếc quá bà con ơi, nồi bánh chưng bị tắt lửa mất rồi!${topNamesLine} Mọi người chuẩn bị tinh thần nấu mẻ mới phục thù ngay nhé!`,
         'dramatic',
         true
       );
@@ -1486,6 +1529,8 @@ export class TetBanhChungGame {
     this.emitHud();
     this.onRoundEnd?.({
       victory,
+      winningSide,
+      winningTop3,
       fortune,
       kills: this.state.kills,
       totalCoins: this.state.totalCoins,
