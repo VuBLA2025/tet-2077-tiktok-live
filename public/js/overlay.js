@@ -1,7 +1,7 @@
-import { pickAvatarColor, resolveSafeAvatarSrc } from './avatarCache.js?v=19';
-import { SoundFXController } from './soundFx.js?v=19';
-import { AIVoiceController } from './aiVoice.js?v=19';
-import { TetBanhChungGame } from './gameEngine.js?v=19';
+import { pickAvatarColor, resolveSafeAvatarSrc } from './avatarCache.js?v=20';
+import { SoundFXController } from './soundFx.js?v=20';
+import { AIVoiceController } from './aiVoice.js?v=20';
+import { TetBanhChungGame } from './gameEngine.js?v=20';
 
 const params = new URLSearchParams(window.location.search);
 const isPreview = params.get('preview') === '1';

@@ -1,4 +1,4 @@
-import { pickAvatarColor, resolveSafeAvatarSrc } from './avatarCache.js?v=19';
+import { pickAvatarColor, resolveSafeAvatarSrc } from './avatarCache.js?v=20';
 
 const socket = typeof window.io === 'function' ? window.io() : null;
 

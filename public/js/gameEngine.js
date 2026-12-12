@@ -1,5 +1,5 @@
-import { drawCircularAvatar, loadAvatar } from './avatarCache.js?v=19';
-import { preloadSprites, getSprite, drawCenteredSprite } from './spriteAtlas.js?v=19';
+import { drawCircularAvatar, loadAvatar } from './avatarCache.js?v=20';
+import { preloadSprites, getSprite, drawCenteredSprite } from './spriteAtlas.js?v=20';
 
 function drawGoldenCrown(c, cx, cy, width = 14, height = 9) {
   const hw = width * 0.5;
@@ -403,7 +403,7 @@ export class TetBanhChungGame {
   getPotPos() {
     return {
       x: LOGICAL_W * 0.5,
-      y: LOGICAL_H * 0.618,
+      y: LOGICAL_H * 0.775,
       r: Math.max(24, Math.min(LOGICAL_W * 0.145, 56))
     };
   }
