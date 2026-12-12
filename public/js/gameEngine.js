@@ -1,5 +1,5 @@
-import { drawCircularAvatar, loadAvatar } from './avatarCache.js?v=14';
-import { preloadSprites, getSprite, drawCenteredSprite } from './spriteAtlas.js?v=14';
+import { drawCircularAvatar, loadAvatar } from './avatarCache.js?v=15';
+import { preloadSprites, getSprite, drawCenteredSprite } from './spriteAtlas.js?v=15';
 
 function drawGoldenCrown(c, cx, cy, width = 14, height = 9) {
   const hw = width * 0.5;
@@ -636,8 +636,9 @@ export class TetBanhChungGame {
 
   initDefenders() {
     this.state.defenders = [];
+    if (!this.state.autoLive) return;
     const maxCap = this.state.maxDefenders || 50;
-    const initialCount = Math.min(maxCap, 18);
+    const initialCount = Math.min(maxCap, 12);
     for (let i = 0; i < initialCount; i++) {
       const name = MOCK_USERS[i % MOCK_USERS.length];
       this.addDefender(name, i, '', false);
@@ -797,7 +798,20 @@ export class TetBanhChungGame {
   }
 
   setAutoLive(enabled) {
-    this.state.autoLive = Boolean(enabled);
+    const next = Boolean(enabled);
+    this.state.autoLive = next;
+    if (!next) {
+      this.state.defenders = this.state.defenders.filter((d) => d.isReal);
+      this.emitHud();
+    } else if (this.state.defenders.length === 0) {
+      const maxCap = this.state.maxDefenders || 50;
+      const initialCount = Math.min(maxCap, 12);
+      for (let i = 0; i < initialCount; i++) {
+        const name = MOCK_USERS[i % MOCK_USERS.length];
+        this.addDefender(name, i, '', false);
+      }
+      this.emitHud();
+    }
   }
 
   setTransparentBg(enabled) {
