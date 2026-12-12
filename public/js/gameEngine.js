@@ -1,5 +1,5 @@
-import { drawCircularAvatar, loadAvatar } from './avatarCache.js?v=8';
-import { preloadSprites, getSprite, drawCenteredSprite } from './spriteAtlas.js?v=8';
+import { drawCircularAvatar, loadAvatar } from './avatarCache.js?v=9';
+import { preloadSprites, getSprite, drawCenteredSprite } from './spriteAtlas.js?v=9';
 
 const ROUND_STATS_STORAGE_KEY = 'tet2077_round_stats_v1';
 
@@ -1957,29 +1957,6 @@ export class TetBanhChungGame {
 
     positioned.sort((a, b) => a.y - b.y);
 
-    const priorityLabelSet = new Set();
-    if (positioned.length <= 12) {
-      for (const item of positioned) priorityLabelSet.add(item.d);
-    } else {
-      const ranked = [...positioned].sort((a, b) => {
-        const realDiff = (b.d.isReal ? 1 : 0) - (a.d.isReal ? 1 : 0);
-        if (realDiff !== 0) return realDiff;
-        const boostDiff = (b.d.boostTimer > 0 ? 1 : 0) - (a.d.boostTimer > 0 ? 1 : 0);
-        if (boostDiff !== 0) return boostDiff;
-        return (b.d.lastActiveAt || 0) - (a.d.lastActiveAt || 0);
-      });
-      const placed = [];
-      for (const item of ranked) {
-        if (placed.length >= 10) break;
-        const pillY = item.y + 13 * item.sc;
-        const collides = placed.some((p) => Math.abs(p.x - item.x) < 46 && Math.abs(p.pillY - pillY) < 14);
-        if (!collides) {
-          placed.push({ x: item.x, pillY });
-          priorityLabelSet.add(item.d);
-        }
-      }
-    }
-
     for (const { d, x, y, sc } of positioned) {
       const isBoosted = d.boostTimer > 0 || s.fireBoostTimer > 0;
       const isFrozen = s.freezeTimer > 0;
@@ -2051,7 +2028,7 @@ export class TetBanhChungGame {
 
       // Right arm (raises when throwing firecracker / shooting sparks)
       const armRaised = (d.recoil || 0) > 0;
-      const handX = armRaised ? x + 6.8 * sc : x + 6.8 * sc;
+      const handX = x + 6.8 * sc;
       const handY = armRaised ? y - 4.6 * sc : y + 3.2 * sc;
       c.strokeStyle = tunicColor;
       c.lineWidth = 2.5 * sc;
@@ -2082,30 +2059,69 @@ export class TetBanhChungGame {
         c.fill();
       }
 
-      // Non-overlapping nameplate pill
-      if (priorityLabelSet.has(d)) {
-        const label = d.name.length > 9 ? `${d.name.slice(0, 8)}…` : d.name;
-        c.font = "600 7.5px 'Be Vietnam Pro', sans-serif";
-        const tw = Math.ceil(c.measureText(label).width);
-        const pillW = tw + 8;
-        const pillH = 11.5;
-        const pillY = y + 12.2 * sc;
+      c.restore();
+    }
 
-        c.fillStyle = 'rgba(10, 10, 16, 0.84)';
-        c.strokeStyle = isBoosted ? 'rgba(253, 224, 71, 0.55)' : 'rgba(255, 255, 255, 0.16)';
+    // Pass 2: Draw clean non-overlapping nameplates (never covering another chibi face)
+    const ranked = [...positioned].sort((a, b) => {
+      const realDiff = (b.d.isReal ? 1 : 0) - (a.d.isReal ? 1 : 0);
+      if (realDiff !== 0) return realDiff;
+      const boostDiff = (b.d.boostTimer > 0 ? 1 : 0) - (a.d.boostTimer > 0 ? 1 : 0);
+      if (boostDiff !== 0) return boostDiff;
+      return (b.d.lastActiveAt || 0) - (a.d.lastActiveAt || 0);
+    });
+
+    const maxLabels = positioned.length <= 12 ? positioned.length : 10;
+    const placedPills = [];
+    c.save();
+    c.font = "600 7.4px 'Be Vietnam Pro', sans-serif";
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+
+    for (const item of ranked) {
+      if (placedPills.length >= maxLabels) break;
+      const { d, x, y, sc } = item;
+      const label = d.name.length > 9 ? `${d.name.slice(0, 8)}…` : d.name;
+      const tw = Math.ceil(c.measureText(label).width);
+      const pillW = tw + 8;
+      const pillH = 11;
+      const candidateYs = [y + 12.2 * sc, y - 27 * sc];
+
+      for (const pillY of candidateYs) {
+        const pillLeft = x - pillW / 2;
+        const pillRight = x + pillW / 2;
+        const pillBottom = pillY + pillH;
+
+        const hitsVillager = positioned.some((other) => {
+          if (other.d === d) return false;
+          const oxLeft = other.x - 8 * other.sc;
+          const oxRight = other.x + 8 * other.sc;
+          const oyTop = other.y - 16 * other.sc;
+          const oyBottom = other.y + 10.5 * other.sc;
+          return pillRight > oxLeft && pillLeft < oxRight && pillBottom > oyTop && pillY < oyBottom;
+        });
+        if (hitsVillager) continue;
+
+        const hitsPill = placedPills.some(
+          (p) => pillRight + 3 > p.left && pillLeft - 3 < p.right && pillBottom + 2 > p.top && pillY - 2 < p.bottom
+        );
+        if (hitsPill) continue;
+
+        placedPills.push({ left: pillLeft, right: pillRight, top: pillY, bottom: pillBottom });
+        const isBoosted = d.boostTimer > 0 || s.fireBoostTimer > 0;
+        c.fillStyle = 'rgba(10, 10, 16, 0.86)';
+        c.strokeStyle = isBoosted ? 'rgba(253, 224, 71, 0.55)' : 'rgba(255, 255, 255, 0.18)';
         c.lineWidth = 0.8;
-        roundRect(c, x - pillW / 2, pillY, pillW, pillH, 5.5);
+        roundRect(c, pillLeft, pillY, pillW, pillH, 5.5);
         c.fill();
         c.stroke();
 
         c.fillStyle = isBoosted ? '#fef08a' : '#f4f4f5';
-        c.textAlign = 'center';
-        c.textBaseline = 'middle';
         c.fillText(label, x, pillY + pillH / 2 + 0.5);
+        break;
       }
-
-      c.restore();
     }
+    c.restore();
   }
 
   drawRealisticEnemy(e) {
