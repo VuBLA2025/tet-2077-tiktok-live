@@ -1,7 +1,7 @@
-import { pickAvatarColor, resolveSafeAvatarSrc } from './avatarCache.js?v=17';
-import { SoundFXController } from './soundFx.js?v=17';
-import { AIVoiceController } from './aiVoice.js?v=17';
-import { TetBanhChungGame } from './gameEngine.js?v=17';
+import { pickAvatarColor, resolveSafeAvatarSrc } from './avatarCache.js?v=18';
+import { SoundFXController } from './soundFx.js?v=18';
+import { AIVoiceController } from './aiVoice.js?v=18';
+import { TetBanhChungGame } from './gameEngine.js?v=18';
 
 const params = new URLSearchParams(window.location.search);
 const isPreview = params.get('preview') === '1';
@@ -12,6 +12,7 @@ const hasChatParam = params.has('chat');
 const showChatQuery = params.get('chat') === '1';
 const hasAutoParam = params.has('auto');
 const startAutoQuery = params.get('auto') === '1';
+const hasSafeTopParam = params.has('safeTop');
 const safeTopPct = Math.max(0, Math.min(35, Number(params.get('safeTop') || 0)));
 
 if (isTransparentQuery) {
@@ -19,6 +20,7 @@ if (isTransparentQuery) {
 }
 
 const stageContainer = document.getElementById('stageContainer');
+const uiScaleLayer = document.getElementById('uiScaleLayer');
 const canvas = document.getElementById('gameCanvas');
 const vignetteLayer = document.getElementById('vignetteLayer');
 const hudTopBar = document.getElementById('hudTopBar');
@@ -61,10 +63,28 @@ let currentSettings = {
   }
 };
 
-if (safeTopPct > 0) {
-  hudTopBar.style.paddingTop = `${safeTopPct}%`;
-  if (leaderboardBox) leaderboardBox.style.top = `calc(${safeTopPct}% + 94px)`;
-  aiCaptionBox.style.top = `calc(${safeTopPct}% + 94px)`;
+function syncUiScale() {
+  const rect = stageContainer?.getBoundingClientRect();
+  if (!rect || rect.width < 10 || rect.height < 10) return;
+  const scale = Math.min(rect.width / 384, rect.height / 682);
+  if (uiScaleLayer) {
+    uiScaleLayer.style.transform = `scale(${scale})`;
+  }
+  document.documentElement.style.setProperty('--ui-scale', String(scale));
+}
+
+const baseTopPx = hasSafeTopParam ? Math.round((safeTopPct / 100) * 682) : 86;
+if (hudTopBar) hudTopBar.style.top = `${baseTopPx}px`;
+if (leaderboardBox) leaderboardBox.style.top = `${baseTopPx + 70}px`;
+if (giftGuardBox) giftGuardBox.style.top = `${baseTopPx + 134}px`;
+if (giftAttackBox) giftAttackBox.style.top = `${baseTopPx + 134}px`;
+if (giftToastContainer) giftToastContainer.style.top = `${baseTopPx + 264}px`;
+if (aiCaptionBox) aiCaptionBox.style.top = `${baseTopPx + 264}px`;
+
+syncUiScale();
+window.addEventListener('resize', syncUiScale);
+if (typeof ResizeObserver !== 'undefined' && stageContainer) {
+  new ResizeObserver(syncUiScale).observe(stageContainer);
 }
 
 const GUARD_LEGEND_ITEMS = [
@@ -100,15 +120,15 @@ function buildGiftRowHtml(item, rules, isAttack) {
     ? 'bg-rose-500/20 text-rose-200 border border-rose-400/35'
     : 'bg-amber-400/20 text-amber-200 border border-amber-300/35';
   const mediaHtml = item.img
-    ? `<img src="${item.img}" alt="${escapeHtml(item.effect)}" class="w-5 h-5 object-contain flex-shrink-0">`
-    : `<span class="w-5 h-5 flex items-center justify-center text-sm leading-none flex-shrink-0">${item.icon}</span>`;
+    ? `<img src="${item.img}" alt="${escapeHtml(item.effect)}" class="w-[21px] h-[21px] object-contain flex-shrink-0">`
+    : `<span class="w-[21px] h-[21px] flex items-center justify-center text-[15px] leading-none flex-shrink-0">${item.icon}</span>`;
 
   return `
     <div class="gift-row ${rowCls}">
       ${mediaHtml}
-      <div class="min-w-0 flex-1 leading-[1.12]">
-        <div class="text-[8.8px] font-bold text-white truncate">${escapeHtml(item.effect)}</div>
-        <div class="text-[7.5px] text-zinc-300/90 truncate">${escapeHtml(giftName)}</div>
+      <div class="min-w-0 flex-1 leading-[1.15]">
+        <div class="text-[10.2px] font-extrabold text-white truncate">${escapeHtml(item.effect)}</div>
+        <div class="text-[8.6px] text-zinc-200/95 truncate">${escapeHtml(giftName)}</div>
       </div>
       <span class="gift-xu-pill ${pillStyle}">${escapeHtml(coinLabel)}</span>
     </div>
@@ -138,21 +158,22 @@ function renderLeaderboard(topDonors = [], totalCoins = 0) {
     const d = topDonors[i];
     const rankNum = i + 1;
     const rankCls = rankNum <= 3 ? `lb-rank-${rankNum}` : '';
+    const spanCls = rankNum <= 2 ? 'col-span-3' : 'col-span-2';
     if (d) {
       rows.push(`
-        <li class="lb-row">
+        <li class="lb-row ${spanCls}">
           <span class="lb-rank ${rankCls}">${rankNum}</span>
           ${renderAvatarBadge(d.name, d.avatarUrl, 'w-4 h-4', 'text-[7.5px]')}
-          <span class="text-white/95 font-semibold truncate flex-1 min-w-0">${escapeHtml(d.name)}</span>
-          <span class="font-mono font-bold text-amber-300 text-[9px] flex-shrink-0">${Number(d.coins).toLocaleString('vi-VN')}</span>
+          <span class="text-white font-bold truncate flex-1 min-w-0">${escapeHtml(d.name)}</span>
+          <span class="font-mono font-bold text-amber-300 text-[9.5px] flex-shrink-0">${Number(d.coins).toLocaleString('vi-VN')}</span>
         </li>
       `);
     } else {
       rows.push(`
-        <li class="lb-row is-empty">
+        <li class="lb-row ${spanCls} is-empty">
           <span class="lb-rank ${rankCls}">${rankNum}</span>
-          <span class="text-zinc-400 truncate flex-1 min-w-0">Chưa có</span>
-          <span class="font-mono text-zinc-500 text-[9px] flex-shrink-0">—</span>
+          <span class="text-zinc-300 truncate flex-1 min-w-0">Chưa có</span>
+          <span class="font-mono text-zinc-400 text-[9px] flex-shrink-0">—</span>
         </li>
       `);
     }
@@ -227,8 +248,6 @@ function applyStageSettings(raw) {
   if (giftAttackBox) {
     giftAttackBox.classList.toggle('hidden', !showLegend);
   }
-  giftToastContainer.style.bottom = showLegend ? '154px' : '24px';
-  liveChatFeed.style.bottom = showLegend ? '154px' : '24px';
 
   giftToastContainer.classList.toggle('hidden', currentSettings.showGiftToasts === false);
 
@@ -253,12 +272,12 @@ function applyStageSettings(raw) {
 
   const layout = currentSettings.layout || {};
   applyBoxTransform(hudTopBar, layout.hud, 'top center');
-  applyBoxTransform(leaderboardBox, layout.leaderboard, 'top left');
+  applyBoxTransform(leaderboardBox, layout.leaderboard, 'top center');
   applyBoxTransform(aiCaptionBox, layout.caption, 'top right');
-  applyBoxTransform(giftToastContainer, layout.toast, 'bottom left');
+  applyBoxTransform(giftToastContainer, layout.toast, 'top left');
   applyBoxTransform(liveChatFeed, layout.chat, 'bottom left');
-  applyBoxTransform(giftGuardBox, layout.guardLegend, 'bottom left');
-  applyBoxTransform(giftAttackBox, layout.attackLegend, 'bottom right');
+  applyBoxTransform(giftGuardBox, layout.guardLegend, 'top left');
+  applyBoxTransform(giftAttackBox, layout.attackLegend, 'top right');
 }
 
 function addLiveChat({ user, avatarUrl = '', text, isHost = false }) {

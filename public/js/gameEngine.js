@@ -1,5 +1,5 @@
-import { drawCircularAvatar, loadAvatar } from './avatarCache.js?v=17';
-import { preloadSprites, getSprite, drawCenteredSprite } from './spriteAtlas.js?v=17';
+import { drawCircularAvatar, loadAvatar } from './avatarCache.js?v=18';
+import { preloadSprites, getSprite, drawCenteredSprite } from './spriteAtlas.js?v=18';
 
 function drawGoldenCrown(c, cx, cy, width = 14, height = 9) {
   const hw = width * 0.5;
@@ -57,28 +57,28 @@ function saveRoundStats(won, lost) {
 
 function buildDefenderSlots() {
   const slots = [
-    { ox: 0,    oy: -76, scale: 1.0 },
-    { ox: -82,  oy: -58, scale: 1.0 },
-    { ox: 82,   oy: -58, scale: 1.0 },
-    { ox: -108, oy: -16, scale: 1.0 },
-    { ox: 108,  oy: -16, scale: 1.0 },
-    { ox: -100, oy: 28,  scale: 1.0 },
-    { ox: 100,  oy: 28,  scale: 1.0 },
-    { ox: -54,  oy: 64,  scale: 1.0 },
-    { ox: 54,   oy: 64,  scale: 1.0 },
-    { ox: 0,    oy: 72,  scale: 0.96 }
+    { ox: 0,    oy: -68, scale: 1.0 },
+    { ox: -82,  oy: -52, scale: 1.0 },
+    { ox: 82,   oy: -52, scale: 1.0 },
+    { ox: -108, oy: -12, scale: 1.0 },
+    { ox: 108,  oy: -12, scale: 1.0 },
+    { ox: -102, oy: 24,  scale: 1.0 },
+    { ox: 102,  oy: 24,  scale: 1.0 },
+    { ox: -54,  oy: 52,  scale: 0.96 },
+    { ox: 54,   oy: 52,  scale: 0.96 },
+    { ox: 0,    oy: 54,  scale: 0.94 }
   ];
 
   const rings = [
-    { rx: 134, ry: 98,  scale: 0.92, minAng: -Math.PI * 0.95, maxAng: Math.PI * 0.95, steps: 22 },
-    { rx: 158, ry: 122, scale: 0.86, minAng: -Math.PI * 0.96, maxAng: Math.PI * 0.96, steps: 26 },
-    { rx: 168, ry: 148, scale: 0.82, minAng: -Math.PI * 0.98, maxAng: -Math.PI * 0.02, steps: 24 }
+    { rx: 132, ry: 82,  scale: 0.92, minAng: -Math.PI * 0.92, maxAng: Math.PI * 0.92, steps: 22 },
+    { rx: 156, ry: 98,  scale: 0.86, minAng: -Math.PI * 0.94, maxAng: Math.PI * 0.94, steps: 26 },
+    { rx: 168, ry: 112, scale: 0.82, minAng: -Math.PI * 0.96, maxAng: -Math.PI * 0.04, steps: 24 }
   ];
 
-  const tryPush = (ox, oy, scale, minDist = 27) => {
+  const tryPush = (ox, oy, scale, minDist = 26) => {
     if (slots.length >= 50) return;
-    if (ox < -164 || ox > 164 || oy < -176 || oy > 72) return;
-    const potNorm = (ox * ox) / (72 * 72) + ((oy + 2) * (oy + 2)) / (58 * 58);
+    if (ox < -164 || ox > 164 || oy < -112 || oy > 54) return;
+    const potNorm = (ox * ox) / (70 * 70) + ((oy + 2) * (oy + 2)) / (52 * 52);
     if (potNorm < 1.0) return;
     for (const s of slots) {
       if (Math.hypot(ox - s.ox, oy - s.oy) < minDist) return;
@@ -88,23 +88,22 @@ function buildDefenderSlots() {
 
   for (const r of rings) {
     for (let i = 0; i <= r.steps && slots.length < 50; i++) {
-      const t = i / r.steps;
       const sideIdx = i % 2 === 0 ? Math.floor(i / 2) : r.steps - Math.floor(i / 2);
       const ang = r.minAng + (sideIdx / r.steps) * (r.maxAng - r.minAng);
-      tryPush(Math.sin(ang) * r.rx, -Math.cos(ang) * r.ry, r.scale, 27);
+      tryPush(Math.sin(ang) * r.rx, -Math.cos(ang) * r.ry, r.scale, 26);
     }
   }
 
-  for (let row = 0; row < 3 && slots.length < 50; row++) {
-    const oy = -140 - row * 17;
+  for (let row = 0; row < 2 && slots.length < 50; row++) {
+    const oy = -94 - row * 16;
     const cols = [-156, -128, -100, -72, -44, -14, 14, 44, 72, 100, 128, 156];
     for (const ox of cols) {
-      tryPush(ox, oy, 0.80, 23);
+      tryPush(ox, oy, 0.80, 22);
     }
   }
 
-  for (let minDist = 22; minDist >= 16 && slots.length < 50; minDist -= 2) {
-    for (let oy = -172; oy <= 68 && slots.length < 50; oy += 18) {
+  for (let minDist = 22; minDist >= 15 && slots.length < 50; minDist -= 2) {
+    for (let oy = -110; oy <= 52 && slots.length < 50; oy += 17) {
       for (let ox = -160; ox <= 160 && slots.length < 50; ox += 22) {
         tryPush(ox, oy, 0.82, minDist);
       }
@@ -404,7 +403,7 @@ export class TetBanhChungGame {
   getPotPos() {
     return {
       x: LOGICAL_W * 0.5,
-      y: LOGICAL_H * 0.665,
+      y: LOGICAL_H * 0.618,
       r: Math.max(24, Math.min(LOGICAL_W * 0.145, 56))
     };
   }
@@ -1177,7 +1176,7 @@ export class TetBanhChungGame {
             summonerName: user,
             avatarUrl: '',
             x: Math.max(36, Math.min(LOGICAL_W - 36, LOGICAL_W * 0.5 + esc.dx)),
-            y: LOGICAL_H * 0.36,
+            y: LOGICAL_H * 0.42,
             hp: esc.hp,
             maxHp: esc.hp,
             speed: esc.speed,
@@ -1222,7 +1221,7 @@ export class TetBanhChungGame {
             summonerName: user,
             avatarUrl: rt.dx === -104 ? avatarUrl : '',
             x: Math.max(32, Math.min(LOGICAL_W - 32, LOGICAL_W * 0.5 + rt.dx + (Math.random() - 0.5) * 16)),
-            y: LOGICAL_H * 0.34,
+            y: LOGICAL_H * 0.42,
             hp: rt.hp,
             maxHp: rt.hp,
             speed: rt.speed,
@@ -1272,7 +1271,7 @@ export class TetBanhChungGame {
     this.state.enemies.push({
       ...t,
       x: 34 + Math.random() * (LOGICAL_W - 68),
-      y: LOGICAL_H * 0.34,
+      y: LOGICAL_H * 0.42,
       maxHp: t.hp,
       shootTimer: 99,
       hitFlash: 0,
@@ -1290,7 +1289,7 @@ export class TetBanhChungGame {
         name: `Cô Hàng Xóm (${summonerName})`,
         summonerName,
         avatarUrl,
-        x, y: LOGICAL_H * 0.35,
+        x, y: LOGICAL_H * 0.42,
         hp: 520, maxHp: 520,
         speed: 31, dmg: 95, radius: 27,
         shootTimer: 1.2, hitFlash: 0, wobble: 0
@@ -1301,7 +1300,7 @@ export class TetBanhChungGame {
         name: `Sếp ${summonerName}`,
         summonerName,
         avatarUrl,
-        x, y: LOGICAL_H * 0.34,
+        x, y: LOGICAL_H * 0.42,
         hp: 720, maxHp: 720,
         speed: 33, dmg: 135, radius: 28,
         shootTimer: 1.4, hitFlash: 0, wobble: 0
@@ -1312,7 +1311,7 @@ export class TetBanhChungGame {
         name: `Quái Niên (${summonerName})`,
         summonerName,
         avatarUrl,
-        x: LOGICAL_W * 0.5, y: LOGICAL_H * 0.35,
+        x: LOGICAL_W * 0.5, y: LOGICAL_H * 0.42,
         hp: 1450, maxHp: 1450,
         speed: 25, dmg: 260, radius: 36,
         shootTimer: 1.4, hitFlash: 0, wobble: 0
