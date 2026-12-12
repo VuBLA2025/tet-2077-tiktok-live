@@ -1,4 +1,4 @@
-import { pickAvatarColor, resolveSafeAvatarSrc } from './avatarCache.js?v=13';
+import { pickAvatarColor, resolveSafeAvatarSrc } from './avatarCache.js?v=14';
 
 const socket = typeof window.io === 'function' ? window.io() : null;
 
@@ -65,10 +65,13 @@ const el = {
   potMaxHpInput: document.getElementById('potMaxHpInput'),
   maxDefendersSelect: document.getElementById('maxDefendersSelect'),
   chkSfxEnabled: document.getElementById('chkSfxEnabled'),
+  chkBgmEnabled: document.getElementById('chkBgmEnabled'),
   chkAutoRestart: document.getElementById('chkAutoRestart'),
   chkChatCommands: document.getElementById('chkChatCommands'),
   sfxVolumeRange: document.getElementById('sfxVolumeRange'),
   sfxVolumeVal: document.getElementById('sfxVolumeVal'),
+  bgmVolumeRange: document.getElementById('bgmVolumeRange'),
+  bgmVolumeVal: document.getElementById('bgmVolumeVal'),
   voiceVolumeRange: document.getElementById('voiceVolumeRange'),
   voiceVolumeVal: document.getElementById('voiceVolumeVal'),
   chkShowComments: document.getElementById('chkShowComments'),
@@ -232,10 +235,15 @@ function syncSettingsUI(s) {
   if (el.potMaxHpInput) el.potMaxHpInput.value = String(s.potMaxHp || 10000);
   el.maxDefendersSelect.value = String(s.maxDefenders || 50);
   el.chkSfxEnabled.checked = Boolean(s.sfxEnabled);
+  if (el.chkBgmEnabled) el.chkBgmEnabled.checked = s.bgmEnabled !== false;
   el.chkAutoRestart.checked = s.autoRestart !== false;
 
   el.sfxVolumeRange.value = String(s.sfxVolume ?? 80);
   el.sfxVolumeVal.textContent = `${s.sfxVolume ?? 80}%`;
+  if (el.bgmVolumeRange && el.bgmVolumeVal) {
+    el.bgmVolumeRange.value = String(s.bgmVolume ?? 45);
+    el.bgmVolumeVal.textContent = `${s.bgmVolume ?? 45}%`;
+  }
   el.voiceVolumeRange.value = String(s.voiceVolume ?? 95);
   el.voiceVolumeVal.textContent = `${s.voiceVolume ?? 95}%`;
 
@@ -368,8 +376,8 @@ async function loadInitialState() {
       const h = await healthRes.json();
       updateTikTokStatusUI(h.tiktok);
       el.aiStatusText.textContent = h.tts?.geminiConfigured
-        ? `Sẵn sàng giọng Nữ HoaiMy / NamMinh (miễn phí) & Gemini TTS (${h.tts.model}).`
-        : 'Sẵn sàng giọng Nữ HoaiMy, NamMinh, Ava, Emma (miễn phí, không cần API Key).';
+        ? `Sẵn sàng giọng Nữ HoaiMy / NamMinh (miễn phí), dự phòng Google Tiếng Việt & Gemini TTS (${h.tts.model}).`
+        : 'Sẵn sàng giọng Nữ HoaiMy / NamMinh & dự phòng tự động Google Tiếng Việt (miễn phí, không cần API Key).';
     }
     if (settingsRes.ok) {
       const sData = await settingsRes.json();
@@ -534,6 +542,9 @@ el.maxDefendersSelect.addEventListener('change', (e) => {
 el.chkSfxEnabled.addEventListener('change', (e) => {
   pushSettingsPatch({ sfxEnabled: e.target.checked });
 });
+el.chkBgmEnabled?.addEventListener('change', (e) => {
+  pushSettingsPatch({ bgmEnabled: e.target.checked });
+});
 el.chkAutoRestart.addEventListener('change', (e) => {
   pushSettingsPatch({ autoRestart: e.target.checked });
 });
@@ -544,6 +555,11 @@ el.sfxVolumeRange.addEventListener('input', (e) => {
   const val = Number(e.target.value);
   el.sfxVolumeVal.textContent = `${val}%`;
   pushSettingsPatch({ sfxVolume: val });
+});
+el.bgmVolumeRange?.addEventListener('input', (e) => {
+  const val = Number(e.target.value);
+  if (el.bgmVolumeVal) el.bgmVolumeVal.textContent = `${val}%`;
+  pushSettingsPatch({ bgmVolume: val });
 });
 el.voiceVolumeRange.addEventListener('input', (e) => {
   const val = Number(e.target.value);

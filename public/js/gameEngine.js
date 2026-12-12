@@ -1,5 +1,5 @@
-import { drawCircularAvatar, loadAvatar } from './avatarCache.js?v=13';
-import { preloadSprites, getSprite, drawCenteredSprite } from './spriteAtlas.js?v=13';
+import { drawCircularAvatar, loadAvatar } from './avatarCache.js?v=14';
+import { preloadSprites, getSprite, drawCenteredSprite } from './spriteAtlas.js?v=14';
 
 function drawGoldenCrown(c, cx, cy, width = 14, height = 9) {
   const hw = width * 0.5;
@@ -320,6 +320,7 @@ export class TetBanhChungGame {
       roundsLost: initialRoundStats.lost,
       timeLeft: GAME_DURATION,
       cookProgress: 0,
+      cookDropFlash: 0,
       potMaxHp: 10000,
       potHp: 10000,
       potShieldTimer: 0,
@@ -818,6 +819,7 @@ export class TetBanhChungGame {
     s.running = true;
     s.timeLeft = s.roundDuration || GAME_DURATION;
     s.cookProgress = 0;
+    s.cookDropFlash = 0;
     s.potHp = s.potMaxHp;
     s.potShieldTimer = 0;
     s.fireBoostTimer = 0;
@@ -892,6 +894,7 @@ export class TetBanhChungGame {
       transparentBg: s.transparentBg,
       timeLeft: s.timeLeft,
       cookProgress: s.cookProgress,
+      cookDropFlash: s.cookDropFlash,
       potHp: s.potHp,
       potMaxHp: s.potMaxHp,
       potShieldTimer: s.potShieldTimer,
@@ -1417,9 +1420,26 @@ export class TetBanhChungGame {
   damagePot(dmg) {
     const actual = this.state.potShieldTimer > 0 ? Math.floor(dmg * 0.2) : dmg;
     this.state.potHp = Math.max(0, this.state.potHp - actual);
+    const prevCook = this.state.cookProgress;
+    const hpRatio = actual / Math.max(1000, this.state.potMaxHp || 10000);
+    const cookDrop = actual > 0 ? Math.min(8, Math.max(0.35, hpRatio * 140)) : 0;
+    this.state.cookProgress = Math.max(0, prevCook - cookDrop);
+    const actualCookDrop = prevCook - this.state.cookProgress;
+    if (actualCookDrop > 0.05) {
+      this.state.cookDropFlash = 0.55;
+    }
     this.state.screenShake = Math.max(this.state.screenShake, 6);
     const pot = this.getPotPos();
     this.spawnFloatingLabel(pot.x + (Math.random() - 0.5) * 35, pot.y - 34, `-${actual}`, '#fca5a5', 12);
+    if (actualCookDrop >= 0.3) {
+      this.spawnFloatingLabel(
+        pot.x + (Math.random() - 0.5) * 32,
+        pot.y - 52,
+        `-${actualCookDrop.toFixed(1)}% chín`,
+        '#38bdf8',
+        11
+      );
+    }
     if (this.state.potHp <= 0) this.endGame(false);
   }
 
@@ -1534,6 +1554,7 @@ export class TetBanhChungGame {
     }
 
     if (s.screenShake > 0) s.screenShake = Math.max(0, s.screenShake - dt * 28);
+    if (s.cookDropFlash > 0) s.cookDropFlash = Math.max(0, s.cookDropFlash - dt);
     if (s.midnightOverlay > 0) s.midnightOverlay = Math.max(0, s.midnightOverlay - dt * 0.22);
     if (s.vipTimer > 0) s.vipTimer = Math.max(0, s.vipTimer - dt);
     if (s.potShieldTimer > 0) s.potShieldTimer = Math.max(0, s.potShieldTimer - dt);

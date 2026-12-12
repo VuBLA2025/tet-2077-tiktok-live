@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/control-panel.css?v=13">
+  <link rel="stylesheet" href="/css/control-panel.css?v=14">
 </head>
 <body>
   <div id="toastRegion" role="region" aria-label="Thông báo" aria-live="polite" class="toast-region"></div>
@@ -160,6 +160,7 @@
               <option value="hoaimy" selected>Nữ HoaiMy (mặc định)</option>
               <option value="hoaimy_slow">Nữ HoaiMy chậm rãi</option>
               <option value="namminh">Nam NamMinh trầm ấm</option>
+              <option value="gtts_vi">Nữ Google Tiếng Việt (Miễn phí - Dự phòng ổn định)</option>
               <option value="ava">Nữ Ava (đa ngôn ngữ, tự nhiên)</option>
               <option value="emma">Nữ Emma (đa ngôn ngữ, mềm)</option>
             </optgroup>
@@ -260,6 +261,10 @@
           <span>Âm thanh hiệu ứng (pháo, trống lân)</span>
         </label>
         <label class="check-item">
+          <input id="chkBgmEnabled" type="checkbox">
+          <span>🎵 Nhạc nền Tết sôi động (BGM)</span>
+        </label>
+        <label class="check-item">
           <input id="chkAutoRestart" type="checkbox">
           <span>Tự động nấu mẻ mới sau khi kết thúc (8s)</span>
         </label>
@@ -269,13 +274,20 @@
         </label>
       </div>
 
-      <div class="grid2" style="margin-top: 14px;">
+      <div class="grid3" style="margin-top: 14px;">
         <div class="range-field">
           <div class="range-top">
             <span>Âm lượng hiệu ứng</span>
             <span id="sfxVolumeVal" class="range-val">80%</span>
           </div>
           <input id="sfxVolumeRange" type="range" min="0" max="100" value="80">
+        </div>
+        <div class="range-field">
+          <div class="range-top">
+            <span>Âm lượng nhạc nền</span>
+            <span id="bgmVolumeVal" class="range-val">45%</span>
+          </div>
+          <input id="bgmVolumeRange" type="range" min="0" max="100" value="45">
         </div>
         <div class="range-field">
           <div class="range-top">
@@ -385,6 +397,6 @@
     </section>
   </main>
 
-  <script type="module" src="/js/dashboard.js?v=13"></script>
+  <script type="module" src="/js/dashboard.js?v=14"></script>
 </body>
 </html>

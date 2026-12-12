@@ -60,7 +60,27 @@ const EDGE_MOOD_RATE_DELTA = {
 let clientInstance = null;
 let cachedKey = '';
 let inFlightCount = 0;
-const MAX_CONCURRENT_TTS = 3;
+const MAX_CONCURRENT_TTS = 6;
+const MAX_TTS_CACHE = 40;
+const ttsAudioCache = new Map();
+
+function getCachedTts(key) {
+  if (!ttsAudioCache.has(key)) return null;
+  const val = ttsAudioCache.get(key);
+  ttsAudioCache.delete(key);
+  ttsAudioCache.set(key, val);
+  return val;
+}
+
+function setCachedTts(key, value) {
+  if (!value?.ok) return;
+  if (ttsAudioCache.has(key)) ttsAudioCache.delete(key);
+  ttsAudioCache.set(key, value);
+  while (ttsAudioCache.size > MAX_TTS_CACHE) {
+    const oldestKey = ttsAudioCache.keys().next().value;
+    ttsAudioCache.delete(oldestKey);
+  }
+}
 
 function getApiKey() {
   return String(process.env.GEMINI_API_KEY || '').trim();
@@ -83,13 +103,126 @@ function getClient() {
   return clientInstance;
 }
 
+function normalizeVietnameseTtsText(rawText) {
+  let out = String(rawText || '')
+    .replace(/[\p{Extended_Pictographic}\uFE0F]/gu, ' ')
+    .replace(/\b(\d{1,2}):00\b/g, '$1 giờ')
+    .replace(/(\d+)\s*%/g, '$1 phần trăm')
+    .replace(/\bKPI\b/gi, 'ca pê i')
+    .replace(/\bHP\b/g, 'máu')
+    .replace(/\bVIP\b/gi, 'víp')
+    .replace(/([A-Za-z0-9])_([A-Za-z0-9])/g, '$1 $2')
+    .replace(/_/g, ' ')
+    .replace(/([A-Za-z0-9])\.([A-Za-z]{2,})/g, '$1 $2')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return out.slice(0, 240);
+}
+
 function escapeXmlForSsml(str) {
   return String(str)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&apos;');
+    .replace(/>/g, '&gt;');
+}
+
+function splitTextForGoogleTts(text, maxLen = 175) {
+  const clean = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!clean) return [];
+  if (clean.length <= maxLen) return [clean];
+
+  const chunks = [];
+  const clauses = clean.split(/(?<=[.!?…,;:])\s+/);
+  let buf = '';
+
+  const pushWordChunks = (segment) => {
+    const words = segment.split(/\s+/).filter(Boolean);
+    let cur = '';
+    for (const w of words) {
+      if (w.length > maxLen) {
+        if (cur) {
+          chunks.push(cur);
+          cur = '';
+        }
+        for (let i = 0; i < w.length; i += maxLen) {
+          chunks.push(w.slice(i, i + maxLen));
+        }
+        continue;
+      }
+      const next = cur ? `${cur} ${w}` : w;
+      if (next.length > maxLen) {
+        chunks.push(cur);
+        cur = w;
+      } else {
+        cur = next;
+      }
+    }
+    if (cur) chunks.push(cur);
+  };
+
+  for (const clause of clauses) {
+    if (!clause) continue;
+    if (clause.length > maxLen) {
+      if (buf) {
+        chunks.push(buf);
+        buf = '';
+      }
+      pushWordChunks(clause);
+      continue;
+    }
+    const next = buf ? `${buf} ${clause}` : clause;
+    if (next.length > maxLen) {
+      chunks.push(buf);
+      buf = clause;
+    } else {
+      buf = next;
+    }
+  }
+  if (buf) chunks.push(buf);
+  return chunks.filter(Boolean);
+}
+
+async function synthesizeGoogleViSpeech(cleanText, labelTag = 'GOOGLE VIỆT (FREE)') {
+  const chunks = splitTextForGoogleTts(cleanText, 175);
+  if (chunks.length === 0) {
+    throw new Error('Empty text for Google TTS');
+  }
+
+  const buffers = [];
+  for (const chunk of chunks) {
+    const url = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=vi&q=${encodeURIComponent(chunk)}`;
+    const res = await fetch(url, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+        Referer: 'https://translate.google.com/'
+      },
+      signal: AbortSignal.timeout(8000)
+    });
+    if (!res.ok) {
+      throw new Error(`Google TTS HTTP ${res.status}`);
+    }
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (!buf || buf.length === 0) {
+      throw new Error('Empty Google TTS chunk');
+    }
+    buffers.push(buf);
+  }
+
+  const fullBuf = Buffer.concat(buffers);
+  if (!fullBuf || fullBuf.length === 0) {
+    throw new Error('Empty Google TTS buffer');
+  }
+
+  return {
+    ok: true,
+    status: 200,
+    audioBase64: fullBuf.toString('base64'),
+    mimeType: 'audio/mpeg',
+    engine: 'google_free',
+    model: 'google-translate-vi',
+    voiceName: 'gtts_vi',
+    voiceLabel: labelTag
+  };
 }
 
 export function isGeminiConfigured() {
@@ -104,10 +237,15 @@ export function getTtsConfigInfo() {
   return {
     configured: true,
     edgeReady: true,
+    googleFreeReady: true,
+    backupVoice: 'gtts_vi',
     geminiConfigured: isGeminiConfigured(),
     model: getModelName(),
     defaultVoice: 'hoaimy',
-    edgeVoices: Object.entries(EDGE_VOICES).map(([id, v]) => ({ id, label: v.label })),
+    edgeVoices: [
+      ...Object.entries(EDGE_VOICES).map(([id, v]) => ({ id, label: v.label })),
+      { id: 'gtts_vi', label: 'Nữ Google Tiếng Việt (Miễn phí - Dự phòng ổn định)' }
+    ],
     geminiVoices: Array.from(GEMINI_VOICES)
   };
 }
@@ -249,9 +387,16 @@ async function synthesizeGeminiSpeech(cleanText, voiceName, mood) {
 }
 
 export async function synthesizeSpeech({ text, voiceName = 'hoaimy', mood = 'excited' } = {}) {
-  const cleanText = String(text || '').trim().slice(0, 240);
-  if (!cleanText) {
+  const rawClean = String(text || '').trim().slice(0, 240);
+  if (!rawClean) {
     return { ok: false, status: 400, fallback: false, reason: 'Empty text' };
+  }
+
+  const spokenText = normalizeVietnameseTtsText(rawClean) || rawClean;
+  const cacheKey = `${voiceName}|${mood}|${spokenText}`;
+  const cached = getCachedTts(cacheKey);
+  if (cached) {
+    return cached;
   }
 
   if (inFlightCount >= MAX_CONCURRENT_TTS) {
@@ -260,51 +405,102 @@ export async function synthesizeSpeech({ text, voiceName = 'hoaimy', mood = 'exc
 
   inFlightCount += 1;
   try {
-    // 1. Edge Neural Voices (HoaiMy, NamMinh, Ava, Emma)
+    let result = null;
+
+    // 1. Free Google Vietnamese TTS (explicitly selected)
+    if (voiceName === 'gtts_vi') {
+      try {
+        result = await synthesizeGoogleViSpeech(spokenText, 'GOOGLE VIỆT (FREE)');
+      } catch (gErr) {
+        console.warn('[tts] Google Vietnamese TTS failed, trying HoaiMy:', gErr?.message);
+        try {
+          result = await synthesizeEdgeSpeech(spokenText, 'hoaimy', mood);
+        } catch (eErr) {
+          return {
+            ok: false,
+            status: 502,
+            fallback: true,
+            reason: eErr?.message || gErr?.message || 'Google & Edge TTS failed'
+          };
+        }
+      }
+      setCachedTts(cacheKey, result);
+      return result;
+    }
+
+    // 2. Edge Neural Voices (HoaiMy, NamMinh, Ava, Emma) -> auto-backup Google Tiếng Việt (miễn phí)
     if (Object.hasOwn(EDGE_VOICES, voiceName)) {
       try {
-        return await synthesizeEdgeSpeech(cleanText, voiceName, mood);
+        result = await synthesizeEdgeSpeech(spokenText, voiceName, mood);
+        setCachedTts(cacheKey, result);
+        return result;
       } catch (err) {
-        return {
-          ok: false,
-          status: 502,
-          fallback: true,
-          reason: err?.message || 'Edge TTS error'
-        };
+        console.warn(`[tts] Edge TTS (${voiceName}) failed, falling back to Google Vietnamese:`, err?.message);
+        try {
+          result = await synthesizeGoogleViSpeech(spokenText, 'GOOGLE VIỆT (BACKUP)');
+          setCachedTts(cacheKey, result);
+          return result;
+        } catch (gErr) {
+          return {
+            ok: false,
+            status: 502,
+            fallback: true,
+            reason: gErr?.message || err?.message || 'Edge & Google TTS error'
+          };
+        }
       }
     }
 
-    // 2. Gemini Voices (if selected & configured; otherwise gracefully fall back to HoaiMy)
+    // 3. Gemini Voices (if selected & configured; fallback Edge HoaiMy -> Google Tiếng Việt)
     if (GEMINI_VOICES.has(voiceName)) {
       if (isGeminiConfigured()) {
         try {
-          return await synthesizeGeminiSpeech(cleanText, voiceName, mood);
+          result = await synthesizeGeminiSpeech(spokenText, voiceName, mood);
+          setCachedTts(cacheKey, result);
+          return result;
         } catch (err) {
           console.warn('[tts] Gemini TTS failed, falling back to HoaiMyNeural:', err?.message);
         }
       }
       try {
-        return await synthesizeEdgeSpeech(cleanText, 'hoaimy', mood);
-      } catch (err) {
+        result = await synthesizeEdgeSpeech(spokenText, 'hoaimy', mood);
+        setCachedTts(cacheKey, result);
+        return result;
+      } catch (edgeErr) {
+        console.warn('[tts] Edge backup failed, falling back to Google Vietnamese:', edgeErr?.message);
+        try {
+          result = await synthesizeGoogleViSpeech(spokenText, 'GOOGLE VIỆT (BACKUP)');
+          setCachedTts(cacheKey, result);
+          return result;
+        } catch (gErr) {
+          return {
+            ok: false,
+            status: 502,
+            fallback: true,
+            reason: gErr?.message || edgeErr?.message || 'TTS fallback failed'
+          };
+        }
+      }
+    }
+
+    // 4. Unknown voice -> default HoaiMy -> Google Tiếng Việt
+    try {
+      result = await synthesizeEdgeSpeech(spokenText, 'hoaimy', mood);
+      setCachedTts(cacheKey, result);
+      return result;
+    } catch (err) {
+      try {
+        result = await synthesizeGoogleViSpeech(spokenText, 'GOOGLE VIỆT (BACKUP)');
+        setCachedTts(cacheKey, result);
+        return result;
+      } catch (gErr) {
         return {
           ok: false,
           status: 502,
           fallback: true,
-          reason: err?.message || 'TTS fallback failed'
+          reason: gErr?.message || err?.message || 'Edge & Google TTS error'
         };
       }
-    }
-
-    // Unknown voice -> default HoaiMy
-    try {
-      return await synthesizeEdgeSpeech(cleanText, 'hoaimy', mood);
-    } catch (err) {
-      return {
-        ok: false,
-        status: 502,
-        fallback: true,
-        reason: err?.message || 'Edge TTS error'
-      };
     }
   } finally {
     inFlightCount = Math.max(0, inFlightCount - 1);

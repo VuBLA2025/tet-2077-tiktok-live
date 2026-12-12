@@ -1,7 +1,7 @@
-import { pickAvatarColor, resolveSafeAvatarSrc } from './avatarCache.js?v=13';
-import { SoundFXController } from './soundFx.js?v=13';
-import { AIVoiceController } from './aiVoice.js?v=13';
-import { TetBanhChungGame } from './gameEngine.js?v=13';
+import { pickAvatarColor, resolveSafeAvatarSrc } from './avatarCache.js?v=14';
+import { SoundFXController } from './soundFx.js?v=14';
+import { AIVoiceController } from './aiVoice.js?v=14';
+import { TetBanhChungGame } from './gameEngine.js?v=14';
 
 const params = new URLSearchParams(window.location.search);
 const isPreview = params.get('preview') === '1';
@@ -238,6 +238,8 @@ function applyStageSettings(raw) {
 
   if (typeof raw.sfxEnabled === 'boolean') soundFx.setEnabled(raw.sfxEnabled);
   if (raw.sfxVolume !== undefined) soundFx.setVolume(raw.sfxVolume);
+  if (typeof raw.bgmEnabled === 'boolean') soundFx.setBgmEnabled(raw.bgmEnabled);
+  if (raw.bgmVolume !== undefined) soundFx.setBgmVolume(raw.bgmVolume);
 
   if (typeof raw.aiVoiceEnabled === 'boolean') aiVoice.setEnabled(raw.aiVoiceEnabled, false);
   if (raw.voiceName) aiVoice.setVoice(raw.voiceName);
@@ -313,7 +315,11 @@ function updateHUD(t) {
 
   document.getElementById('potHpText').textContent = `${Math.ceil(t.potHp).toLocaleString('vi-VN')} / ${Math.ceil(t.potMaxHp || 10000).toLocaleString('vi-VN')} HP`;
   document.getElementById('cookProgressBar').style.width = `${t.cookProgress.toFixed(1)}%`;
-  document.getElementById('cookPercentText').textContent = `${Math.floor(t.cookProgress)}%`;
+  const cookPctEl = document.getElementById('cookPercentText');
+  cookPctEl.textContent = `${Math.floor(t.cookProgress)}%`;
+  cookPctEl.className = t.cookDropFlash > 0
+    ? 'font-mono font-bold text-sky-300'
+    : 'font-mono font-semibold text-amber-200';
 
   const winsEl = document.getElementById('statWinsCount');
   const lossesEl = document.getElementById('statLossesCount');
@@ -381,6 +387,9 @@ const aiVoice = new AIVoiceController({
   },
   onCaptionHide() {
     aiCaptionBox.classList.add('hidden');
+  },
+  onSpeakingChange(speaking) {
+    soundFx.setBgmDucking(speaking);
   }
 });
 
@@ -405,8 +414,14 @@ function handleRestart() {
 
 document.getElementById('btnRestart').addEventListener('click', handleRestart);
 canvas.addEventListener('pointerdown', () => {
+  if (!isMuted) soundFx.unlockIfNeeded();
   if (game.state.running) game.triggerAction('like', { user: 'Chủ Phòng', source: 'manual' });
 });
+if (!isMuted) {
+  const unlockAudio = () => soundFx.unlockIfNeeded();
+  window.addEventListener('pointerdown', unlockAudio, { passive: true });
+  window.addEventListener('keydown', unlockAudio, { passive: true });
+}
 
 renderGiftLegend();
 renderLeaderboard([], 0);
@@ -487,6 +502,9 @@ if (socket) {
         break;
       case 'sfx':
         soundFx.setEnabled(Boolean(cmd.payload?.enabled));
+        break;
+      case 'bgm':
+        soundFx.setBgmEnabled(Boolean(cmd.payload?.enabled));
         break;
       case 'aiVoice':
         aiVoice.setEnabled(Boolean(cmd.payload?.enabled), Boolean(cmd.payload?.announce) && !isPreview);

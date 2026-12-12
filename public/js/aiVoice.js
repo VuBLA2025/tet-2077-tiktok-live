@@ -43,7 +43,7 @@ function pcmToWav(pcm16, sampleRate = 24000) {
 }
 
 export class AIVoiceController {
-  constructor({ muted = false, onCaptionShow = null, onCaptionHide = null, onStatusChange = null } = {}) {
+  constructor({ muted = false, onCaptionShow = null, onCaptionHide = null, onStatusChange = null, onSpeakingChange = null } = {}) {
     this.enabled = false;
     this.muted = Boolean(muted);
     this.voiceName = 'hoaimy';
@@ -55,6 +55,7 @@ export class AIVoiceController {
     this.onCaptionShow = onCaptionShow;
     this.onCaptionHide = onCaptionHide;
     this.onStatusChange = onStatusChange;
+    this.onSpeakingChange = onSpeakingChange;
   }
 
   setVolume(pct) {
@@ -107,6 +108,7 @@ export class AIVoiceController {
       try { window.speechSynthesis.cancel(); } catch {}
     }
     this.isProcessing = false;
+    this.onSpeakingChange?.(false);
     this.onCaptionHide?.();
   }
 
@@ -158,13 +160,23 @@ export class AIVoiceController {
       }
       this.onStatusChange?.('MC AI đang nói trên sóng...', true);
       this.onCaptionShow?.(item.text, voiceLabel || this.voiceName.toUpperCase());
-      await this.playAudioUrl(audioUrl);
-      URL.revokeObjectURL(audioUrl);
+      this.onSpeakingChange?.(true);
+      try {
+        await this.playAudioUrl(audioUrl);
+      } finally {
+        this.onSpeakingChange?.(false);
+        URL.revokeObjectURL(audioUrl);
+      }
     } catch {
       if (this.enabled) {
         this.onStatusChange?.('Dùng giọng đọc trình duyệt (dự phòng)', true);
         this.onCaptionShow?.(item.text, 'GIỌNG DỰ PHÒNG');
-        await this.speakBrowserFallback(item.text);
+        this.onSpeakingChange?.(true);
+        try {
+          await this.speakBrowserFallback(item.text);
+        } finally {
+          this.onSpeakingChange?.(false);
+        }
       }
     }
 
@@ -231,14 +243,23 @@ export class AIVoiceController {
         return;
       }
       try {
+        const voices = window.speechSynthesis.getVoices();
+        const viVoice =
+          voices.find((v) => /hoaimy|namminh|google.*tiếng việt|vietnamese/i.test(`${v.name} ${v.lang}`) && v.lang.toLowerCase().startsWith('vi')) ||
+          voices.find((v) => v.lang.toLowerCase().startsWith('vi'));
+
+        // Do not read Vietnamese with an English voice when no vi voice is installed
+        if (!viVoice) {
+          setTimeout(resolve, 2600);
+          return;
+        }
+
         window.speechSynthesis.cancel();
         const utter = new SpeechSynthesisUtterance(text);
         utter.lang = 'vi-VN';
-        utter.rate = 1.08;
+        utter.rate = 1.05;
         utter.volume = this.volume;
-        const voices = window.speechSynthesis.getVoices();
-        const viVoice = voices.find((v) => v.lang.toLowerCase().includes('vi'));
-        if (viVoice) utter.voice = viVoice;
+        utter.voice = viVoice;
         utter.onend = () => resolve();
         utter.onerror = () => resolve();
         window.speechSynthesis.speak(utter);

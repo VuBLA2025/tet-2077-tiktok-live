@@ -9,6 +9,7 @@ const ALLOWED_VOICES = new Set([
   'hoaimy',
   'hoaimy_slow',
   'namminh',
+  'gtts_vi',
   'ava',
   'emma',
   'Fenrir',
@@ -30,6 +31,8 @@ export const DEFAULT_STAGE_SETTINGS = {
   botSpeed: 'medium',
   sfxEnabled: false,
   sfxVolume: 80,
+  bgmEnabled: true,
+  bgmVolume: 45,
   aiVoiceEnabled: false,
   voiceName: 'hoaimy',
   voiceVolume: 95,
@@ -78,6 +81,8 @@ function normalizeSettings(raw, base = DEFAULT_STAGE_SETTINGS) {
   if (ALLOWED_BOT_SPEEDS.has(raw.botSpeed)) next.botSpeed = raw.botSpeed;
   if (typeof raw.sfxEnabled === 'boolean') next.sfxEnabled = raw.sfxEnabled;
   if (raw.sfxVolume !== undefined) next.sfxVolume = clampInt(raw.sfxVolume, 0, 100, base.sfxVolume);
+  if (typeof raw.bgmEnabled === 'boolean') next.bgmEnabled = raw.bgmEnabled;
+  if (raw.bgmVolume !== undefined) next.bgmVolume = clampInt(raw.bgmVolume, 0, 100, base.bgmVolume);
   if (typeof raw.aiVoiceEnabled === 'boolean') next.aiVoiceEnabled = raw.aiVoiceEnabled;
   if (ALLOWED_VOICES.has(raw.voiceName)) next.voiceName = raw.voiceName;
   if (raw.voiceVolume !== undefined) next.voiceVolume = clampInt(raw.voiceVolume, 0, 100, base.voiceVolume);
