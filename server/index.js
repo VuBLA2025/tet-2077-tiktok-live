@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import crypto from 'node:crypto';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,18 +32,81 @@ const io = new SocketIOServer(server, {
 });
 
 app.use(cors());
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
 app.use(express.json({ limit: '128kb' }));
+
+const DIRECTOR_TOKEN = String(process.env.DIRECTOR_TOKEN || '').trim();
+function requireDirectorAuth(req, res, next) {
+  if (!DIRECTOR_TOKEN) return next();
+  const headerToken = String(req.headers['x-director-token'] || '').trim();
+  const authHeader = String(req.headers.authorization || '').trim();
+  const bearer = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7).trim() : '';
+  const supplied = headerToken || bearer;
+  const expectedBuf = Buffer.from(DIRECTOR_TOKEN, 'utf8');
+  const suppliedBuf = Buffer.from(supplied, 'utf8');
+  if (expectedBuf.length !== suppliedBuf.length || !crypto.timingSafeEqual(expectedBuf, suppliedBuf)) {
+    return res.status(401).json({ ok: false, error: 'Unauthorized director token' });
+  }
+  return next();
+}
+
+const TTS_RATE_LIMIT_MAX = 15;
+const TTS_RATE_WINDOW_MS = 60_000;
+/** @type {Map<string, number[]>} */
+const ttsRateBuckets = new Map();
+
+function getClientIp(req) {
+  return String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.ip || 'unknown')
+    .split(',')[0]
+    .trim();
+}
+
+function maskIpAddress(ip) {
+  if (!ip || ip === 'unknown') return 'unknown';
+  const clean = ip.replace(/^::ffff:/i, '');
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(clean)) {
+    const parts = clean.split('.');
+    return `${parts[0]}.${parts[1]}.${parts[2]}.x`;
+  }
+  if (clean.includes(':')) {
+    const parts = clean.split(':').filter(Boolean);
+    return `${parts.slice(0, 3).join(':') || 'ipv6'}::xxxx`;
+  }
+  return 'masked';
+}
+
+function checkTtsRateLimit(ip) {
+  const now = Date.now();
+  const cutoff = now - TTS_RATE_WINDOW_MS;
+  if (ttsRateBuckets.size > 500) {
+    for (const [k, stamps] of ttsRateBuckets) {
+      const kept = stamps.filter((t) => t > cutoff);
+      if (kept.length === 0) ttsRateBuckets.delete(k);
+      else ttsRateBuckets.set(k, kept);
+    }
+  }
+  const stamps = (ttsRateBuckets.get(ip) || []).filter((t) => t > cutoff);
+  if (stamps.length >= TTS_RATE_LIMIT_MAX) {
+    ttsRateBuckets.set(ip, stamps);
+    const retryAfterSec = Math.max(1, Math.ceil((stamps[0] + TTS_RATE_WINDOW_MS - now) / 1000));
+    return { allowed: false, retryAfterSec };
+  }
+  stamps.push(now);
+  ttsRateBuckets.set(ip, stamps);
+  return { allowed: true, retryAfterSec: 0 };
+}
 
 const tiktokService = new TikTokService(io);
 let latestTelemetry = null;
 
-// Recent HTTP page visits ring buffer (max 80 entries)
+// Recent HTTP page visits ring buffer (max 80 entries, masked IP)
 const recentVisits = [];
 function recordVisit(req) {
-  const ip =
-    String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.ip || 'unknown')
-      .split(',')[0]
-      .trim();
+  const ip = maskIpAddress(getClientIp(req));
   const ua = String(req.headers['user-agent'] || '').slice(0, 120);
   recentVisits.unshift({
     time: new Date().toISOString(),
@@ -110,13 +174,13 @@ app.get('/api/settings', (_req, res) => {
   });
 });
 
-app.put('/api/settings', (req, res) => {
+app.put('/api/settings', requireDirectorAuth, (req, res) => {
   const updated = updateStageSettings(req.body || {});
   io.emit('stage:settings', updated);
   res.json({ ok: true, settings: updated });
 });
 
-app.post('/api/settings/reset', (req, res) => {
+app.post('/api/settings/reset', requireDirectorAuth, (req, res) => {
   const { scope, key } = req.body || {};
   const updated =
     scope === 'layout' ? resetLayoutSettings(key || null) : resetStageSettings();
@@ -127,6 +191,15 @@ app.post('/api/settings/reset', (req, res) => {
 app.get('/api/avatar', avatarProxyHandler);
 
 app.post('/api/tts', async (req, res) => {
+  const rate = checkTtsRateLimit(getClientIp(req));
+  if (!rate.allowed) {
+    res.setHeader('Retry-After', String(rate.retryAfterSec));
+    return res.status(429).json({
+      ok: false,
+      fallback: true,
+      reason: `TTS rate limit exceeded (max ${TTS_RATE_LIMIT_MAX} req/min)`
+    });
+  }
   const { text, voiceName, mood } = req.body || {};
   const result = await synthesizeSpeech({ text, voiceName, mood });
   if (!result.ok) {
@@ -155,7 +228,7 @@ app.get('/api/gift-map', (_req, res) => {
   });
 });
 
-app.put('/api/gift-map', (req, res) => {
+app.put('/api/gift-map', requireDirectorAuth, (req, res) => {
   const updated = updateGiftConfig(req.body || {});
   io.emit('gift:config', updated);
   res.json({ ok: true, config: updated });
