@@ -1,17 +1,23 @@
-import { pickAvatarColor, resolveSafeAvatarSrc } from './avatarCache.js?v=20';
+import { pickAvatarColor, resolveSafeAvatarSrc } from './avatarCache.js?v=30';
 
 const socket = typeof window.io === 'function' ? window.io() : null;
 
 const ACTION_LABELS = {
-  firecracker: 'Tràng Pháo Đỏ (1 Xu)',
-  lion: 'Múa Lân Sư Rồng (10 Xu)',
-  carp: 'Cá Chép Phản Lực (99 Xu)',
-  fireworks: 'Pháo Hoa 00:00 (500 Xu)',
-  traffic_rush: 'Bão Kẹt Xe (1 Xu)',
-  auntie: 'Cô Hàng Xóm (15 Xu)',
-  boss_kpi: 'Sếp Giao KPI (30 Xu)',
-  mecha_nian: 'Quái Niên Thép (99 Xu)'
+  like: 'Thả Tim',
+  follow: 'Follow',
+  share: 'Chia sẻ live',
+  firecracker: 'Tràng Pháo Đỏ',
+  lion: 'Múa Lân Sư Rồng',
+  carp: 'Ông Táo Cá Chép',
+  fireworks: 'Pháo Hoa Tên Bạn',
+  dragon: 'Rồng Vàng 2077',
+  traffic_rush: 'Bão Kẹt Xe',
+  auntie: 'Cô Hàng Xóm',
+  boss_kpi: 'Sếp Giao KPI',
+  mecha_nian: 'Quái Niên Thép',
+  blackout: 'Cúp Điện'
 };
+const TIER_LABELS = { high: 'cao', medium: 'vừa', low: 'nhẹ' };
 
 const LAYOUT_GROUPS = [
   { key: 'hud', title: '🔥 Thanh độ bền & độ chín nồi' },
@@ -25,6 +31,9 @@ const LAYOUT_GROUPS = [
 
 let stageSettings = null;
 let giftConfig = null;
+let giftLegend = null;
+let shownCue = null;
+let telemetryAt = 0;
 let layoutDebounce = null;
 
 const el = {
@@ -46,11 +55,18 @@ const el = {
   syncWinLoss: document.getElementById('syncWinLoss'),
   btnRestartRound: document.getElementById('btnRestartRound'),
   btnResetStats: document.getElementById('btnResetStats'),
+  btnQuizNow: document.getElementById('btnQuizNow'),
+  btnNewSession: document.getElementById('btnNewSession'),
+  syncAct: document.getElementById('syncAct'),
+  syncGoal: document.getElementById('syncGoal'),
+  syncFps: document.getElementById('syncFps'),
+  cueList: document.getElementById('cueList'),
 
   btnAutoLive: document.getElementById('btnAutoLive'),
   botSpeedSelect: document.getElementById('botSpeedSelect'),
   playerNameInput: document.getElementById('playerNameInput'),
   playerAvatarInput: document.getElementById('playerAvatarInput'),
+  giftCountSelect: document.getElementById('giftCountSelect'),
 
   btnAiVoice: document.getElementById('btnAiVoice'),
   voiceSelect: document.getElementById('voiceSelect'),
@@ -64,6 +80,10 @@ const el = {
   roundDurationSelect: document.getElementById('roundDurationSelect'),
   potMaxHpInput: document.getElementById('potMaxHpInput'),
   maxDefendersSelect: document.getElementById('maxDefendersSelect'),
+  renderQualitySelect: document.getElementById('renderQualitySelect'),
+  likeGoalInput: document.getElementById('likeGoalInput'),
+  chkQuiz: document.getElementById('chkQuiz'),
+  chkFortune: document.getElementById('chkFortune'),
   chkSfxEnabled: document.getElementById('chkSfxEnabled'),
   chkBgmEnabled: document.getElementById('chkBgmEnabled'),
   chkAutoRestart: document.getElementById('chkAutoRestart'),
@@ -86,6 +106,7 @@ const el = {
   layoutControlsContainer: document.getElementById('layoutControlsContainer'),
   btnResetAllLayout: document.getElementById('btnResetAllLayout'),
 
+  legendSource: document.getElementById('legendSource'),
   giftRulesContainer: document.getElementById('giftRulesContainer'),
   btnResetGiftMap: document.getElementById('btnResetGiftMap'),
   btnSaveGiftMap: document.getElementById('btnSaveGiftMap'),
@@ -233,7 +254,11 @@ function syncSettingsUI(s) {
   // Stage card
   el.transparentBgSelect.value = s.transparentBg ? 'true' : 'false';
   el.petalLevelSelect.value = s.petalLevel || 'low';
-  el.roundDurationSelect.value = String(s.roundDuration || 90);
+  el.roundDurationSelect.value = String(s.roundDuration || 180);
+  el.renderQualitySelect.value = s.renderQuality || 'auto';
+  if (document.activeElement !== el.likeGoalInput) el.likeGoalInput.value = String(s.likeGoal || 150);
+  el.chkQuiz.checked = s.quizEnabled !== false;
+  el.chkFortune.checked = s.fortuneEnabled !== false;
   if (el.potMaxHpInput) el.potMaxHpInput.value = String(s.potMaxHp || 10000);
   el.maxDefendersSelect.value = String(s.maxDefenders || 50);
   el.chkSfxEnabled.checked = Boolean(s.sfxEnabled);
@@ -305,11 +330,58 @@ function renderGiftRules(cfg) {
         <span>${escapeHtml(ACTION_LABELS[action] || action)}</span>
         ${sideHtml}
       </div>
-      <input type="number" min="0" data-gift-min="${escapeHtml(action)}" value="${Number(rule.minDiamonds || 0)}" title="Số xu tối thiểu">
+      <input type="number" min="0" data-gift-min="${escapeHtml(action)}" value="${Number(rule.minDiamonds || 0)}" title="Quà lạ từ mức giá này (Xu/món) cũng gọi hiệu ứng này" aria-label="Giá tối thiểu của ${escapeHtml(ACTION_LABELS[action] || action)}">
       <input type="text" data-gift-names="${escapeHtml(action)}" value="${escapeHtml((rule.names || []).join(', '))}" placeholder="rose, tiktok, ...">
     `;
     el.giftRulesContainer.appendChild(row);
   }
+  renderLegend(giftLegend);
+}
+
+/** Real gift, price and icon that the stage advertises for each effect. */
+function renderLegend(legend) {
+  if (!legend?.items) return;
+  giftLegend = legend;
+  for (const btn of document.querySelectorAll('[data-action]')) {
+    const item = legend.items[btn.getAttribute('data-action')];
+    if (!item) continue;
+    btn.dataset.label ||= btn.textContent.trim();
+    btn.textContent = `${btn.dataset.label} (${item.coins.toLocaleString('vi-VN')} Xu)`;
+    btn.title = `Quà đang giới thiệu: ${item.gift}`;
+  }
+  const missing = [];
+  for (const [action, item] of Object.entries(legend.items)) {
+    const tag = el.giftRulesContainer.querySelector(`[data-gift-names="${action}"]`)?.closest('.gift-row')?.querySelector('.gift-tag');
+    if (!tag) continue;
+    tag.querySelector('.gift-now')?.remove();
+    const now = document.createElement('div');
+    now.className = 'gift-now';
+    if (item.icon) {
+      const img = document.createElement('img');
+      img.src = item.icon;
+      img.alt = '';
+      img.loading = 'lazy';
+      now.appendChild(img);
+    }
+    now.append(`${item.gift} • ${item.coins.toLocaleString('vi-VN')} Xu`);
+    tag.appendChild(now);
+    if (legend.source === 'room' && !item.inRoom) missing.push(ACTION_LABELS[action] || action);
+  }
+  el.legendSource.textContent = legend.source !== 'room'
+    ? 'Tên đầu tiên của mỗi dòng là quà được giới thiệu trên sân. Giá và hình lấy từ danh sách quà Việt Nam; khi kết nối phòng live sẽ dùng đúng danh sách của phòng.'
+    : missing.length === 0
+      ? 'Mọi quà đang giới thiệu đều có trong phòng live của bạn.'
+      : `Phòng live của bạn không thấy quà của: ${missing.join(', ')}. Hãy gán một món khác có trong phòng cho các hiệu ứng này.`;
+}
+
+function renderCues({ cues, quiz }) {
+  const newest = `${cues?.[0]?.id}:${quiz?.q || ''}`;
+  if (!cues?.length || newest === shownCue) return;
+  shownCue = newest;
+  const answer = quiz ? `<div class="cue cue-gift"><strong>Đáp án câu đố:</strong> ${escapeHtml(quiz.answer)}</div>` : '';
+  el.cueList.innerHTML = answer + cues.slice(0, 4)
+    .map((c, i) => `<div class="cue cue-${escapeHtml(c.tone || 'info')}${i === 0 ? ' is-now' : ''}">${escapeHtml(c.text)}</div>`)
+    .join('');
 }
 
 async function saveGiftConfigFromInputs(successMsg = 'Đã lưu cấu hình quà TikTok') {
@@ -393,6 +465,7 @@ async function loadInitialState() {
     }
     if (giftRes.ok) {
       const gData = await giftRes.json();
+      giftLegend = gData.legend;
       renderGiftRules(gData.config);
     }
   } catch {
@@ -457,6 +530,17 @@ el.btnResetStats?.addEventListener('click', () => {
   showToast('Đã đặt lại số lần Chín / Thua', 'success');
 });
 
+el.btnQuizNow.addEventListener('click', () => {
+  socket?.emit('director:control', { type: 'quiz' });
+  showToast('Đã gửi lệnh ra câu đố', 'success');
+});
+
+el.btnNewSession.addEventListener('click', () => {
+  if (!window.confirm('Bắt đầu buổi live mới? Tổng Xu, cấp độ người xem, bảng Top và sân đã trang trí sẽ về 0.')) return;
+  socket?.emit('director:control', { type: 'resetSession' });
+  showToast('Đã bắt đầu buổi live mới', 'success');
+});
+
 // 2. Bot & Quick triggers
 el.btnAutoLive.addEventListener('click', () => {
   const next = !(stageSettings?.autoLive);
@@ -472,7 +556,18 @@ document.querySelectorAll('[data-action]').forEach((btn) => {
     const action = btn.getAttribute('data-action');
     const user = el.playerNameInput.value.trim() || 'Minh Quân 2077';
     const avatarUrl = el.playerAvatarInput.value.trim();
-    socket?.emit('director:action', { action, user, avatarUrl });
+    const count = Number(btn.dataset.count || el.giftCountSelect.value) || 1;
+    socket?.emit('director:action', { action, user, avatarUrl, count });
+  });
+});
+
+document.querySelectorAll('[data-chat]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    socket?.emit('director:chat', {
+      user: el.playerNameInput.value.trim() || 'Minh Quân 2077',
+      avatarUrl: el.playerAvatarInput.value.trim(),
+      text: btn.getAttribute('data-chat')
+    });
   });
 });
 
@@ -529,6 +624,20 @@ el.petalLevelSelect.addEventListener('change', (e) => {
 });
 el.roundDurationSelect.addEventListener('change', (e) => {
   pushSettingsPatch({ roundDuration: Number(e.target.value) });
+});
+el.renderQualitySelect.addEventListener('change', (e) => {
+  pushSettingsPatch({ renderQuality: e.target.value });
+});
+el.likeGoalInput.addEventListener('change', (e) => {
+  const val = Math.max(20, Math.min(5000, Math.round(Number(e.target.value) || 150)));
+  e.target.value = String(val);
+  pushSettingsPatch({ likeGoal: val });
+});
+el.chkQuiz.addEventListener('change', (e) => {
+  pushSettingsPatch({ quizEnabled: e.target.checked });
+});
+el.chkFortune.addEventListener('change', (e) => {
+  pushSettingsPatch({ fortuneEnabled: e.target.checked });
 });
 el.potMaxHpInput?.addEventListener('change', (e) => {
   const val = Math.max(500, Math.min(100000, Math.round(Number(e.target.value || 10000))));
@@ -699,14 +808,14 @@ el.btnQuickAssignGift.addEventListener('click', () => {
     el.quickGiftName.focus();
     return;
   }
-  const input = el.giftRulesContainer.querySelector(`[data-gift-names="${action}"]`);
-  if (input) {
-    const existing = input.value
+  // One gift calls one effect, and the newest assignment becomes the one advertised on stage.
+  for (const input of el.giftRulesContainer.querySelectorAll('[data-gift-names]')) {
+    const names = input.value
       .split(',')
       .map((v) => v.trim().toLowerCase())
-      .filter(Boolean);
-    if (!existing.includes(name)) existing.push(name);
-    input.value = existing.join(', ');
+      .filter((v) => v && v !== name);
+    if (input.dataset.giftNames === action) names.unshift(name);
+    input.value = names.join(', ');
   }
   el.quickGiftName.value = '';
   saveGiftConfigFromInputs(`Đã gán "${name}" → ${ACTION_LABELS[action] || action}`);
@@ -724,6 +833,7 @@ if (socket) {
   socket.on('tiktok:status', updateTikTokStatusUI);
   socket.on('stage:settings', syncSettingsUI);
   socket.on('gift:config', renderGiftRules);
+  socket.on('gift:legend', renderLegend);
 
   socket.on('game:state_sync', (t) => {
     if (!t) return;
@@ -734,7 +844,15 @@ if (socket) {
       el.syncWinLoss.textContent = `${t.roundsWon ?? 0} Chín / ${t.roundsLost ?? 0} Thua`;
     }
     el.totalCoins.textContent = `${(t.totalCoins || 0).toLocaleString('vi-VN')} Xu`;
+    el.syncAct.textContent = t.actName ? `${t.act}. ${t.actName}` : '—';
+    if (t.likeGoal) el.syncGoal.textContent = `${t.likeGoal.value.toLocaleString('vi-VN')} / ${t.likeGoal.target.toLocaleString('vi-VN')} tim`;
+    telemetryAt = Date.now();
+    el.syncFps.textContent = t.fps ? `${t.fps} FPS • hình ${TIER_LABELS[t.renderTier] || t.renderTier}` : '—';
+    renderCues(t);
   });
+  setInterval(() => {
+    if (telemetryAt && Date.now() - telemetryAt > 5000) el.syncFps.textContent = 'Sân khấu đang đóng';
+  }, 2000);
 
   socket.on('game:action', (evt) => {
     if (!evt) return;
@@ -742,7 +860,12 @@ if (socket) {
       user: evt.user,
       avatarUrl: evt.avatarUrl,
       badge: evt.source === 'tiktok' ? 'TIKTOK' : 'STUDIO',
-      message: `${ACTION_LABELS[evt.action] || evt.action}${evt.giftName ? ` • ${evt.giftName}` : ''}`
+      message: [
+        ACTION_LABELS[evt.action] || evt.action,
+        evt.giftName && `${evt.giftName}${evt.count > 1 ? ` x${evt.count}` : ''}`,
+        evt.coins > 0 && `${evt.coins.toLocaleString('vi-VN')} Xu`,
+        evt.action === 'like' && `${evt.likeCount || 1} tim`
+      ].filter(Boolean).join(' • ')
     });
   });
 

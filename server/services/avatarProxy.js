@@ -1,5 +1,5 @@
 const ALLOWED_HOST_RE = /(^|\.)(tiktokcdn|tiktokcdn-us|tiktokcdn-eu|tiktokcdn-in|ibytedtos|muscdn|ttwstatic|byteoversea|tiktokv)\.com$/i;
-const MAX_CACHE_ENTRIES = 60;
+const MAX_CACHE_ENTRIES = 160;
 const CACHE_TTL_MS = 30 * 60 * 1000;
 const MAX_BYTES = 512 * 1024;
 

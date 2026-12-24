@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const LOCAL_SETTINGS_PATH = path.join(__dirname, 'stage-settings.local.json');
+const LOCAL_SETTINGS_PATH = path.join(process.env.TET_CONFIG_DIR || __dirname, 'stage-settings.local.json');
 
 const ALLOWED_VOICES = new Set([
   'hoaimy',
@@ -19,18 +19,23 @@ const ALLOWED_VOICES = new Set([
   'Sulafat'
 ]);
 const ALLOWED_PETAL_LEVELS = new Set(['off', 'low', 'medium', 'high']);
+const ALLOWED_RENDER_QUALITY = new Set(['auto', 'high', 'medium', 'low']);
 const ALLOWED_BOT_SPEEDS = new Set(['slow', 'medium', 'fast']);
 const ALLOWED_BGM_TRACKS = new Set(['tet_remix', 'tet_dong_day', 'tet_que_em', 'synth_lan', 'custom']);
 
 export const DEFAULT_STAGE_SETTINGS = {
   transparentBg: false,
+  renderQuality: 'auto',
   petalLevel: 'low',
-  roundDuration: 90,
+  roundDuration: 180,
   potMaxHp: 10000,
   maxDefenders: 50,
+  quizEnabled: true,
+  fortuneEnabled: true,
+  likeGoal: 150,
   autoLive: false,
   botSpeed: 'medium',
-  sfxEnabled: false,
+  sfxEnabled: true,
   sfxVolume: 80,
   bgmEnabled: true,
   bgmVolume: 45,
@@ -76,10 +81,14 @@ function normalizeSettings(raw, base = DEFAULT_STAGE_SETTINGS) {
   if (!raw || typeof raw !== 'object') return next;
 
   if (typeof raw.transparentBg === 'boolean') next.transparentBg = raw.transparentBg;
+  if (ALLOWED_RENDER_QUALITY.has(raw.renderQuality)) next.renderQuality = raw.renderQuality;
   if (ALLOWED_PETAL_LEVELS.has(raw.petalLevel)) next.petalLevel = raw.petalLevel;
   if (raw.roundDuration !== undefined) next.roundDuration = clampInt(raw.roundDuration, 30, 300, base.roundDuration);
   if (raw.potMaxHp !== undefined) next.potMaxHp = clampInt(raw.potMaxHp, 500, 100000, base.potMaxHp);
   if (raw.maxDefenders !== undefined) next.maxDefenders = clampInt(raw.maxDefenders, 4, 50, base.maxDefenders);
+  if (typeof raw.quizEnabled === 'boolean') next.quizEnabled = raw.quizEnabled;
+  if (typeof raw.fortuneEnabled === 'boolean') next.fortuneEnabled = raw.fortuneEnabled;
+  if (raw.likeGoal !== undefined) next.likeGoal = clampInt(raw.likeGoal, 20, 5000, base.likeGoal);
   if (typeof raw.autoLive === 'boolean') next.autoLive = raw.autoLive;
   if (ALLOWED_BOT_SPEEDS.has(raw.botSpeed)) next.botSpeed = raw.botSpeed;
   if (typeof raw.sfxEnabled === 'boolean') next.sfxEnabled = raw.sfxEnabled;

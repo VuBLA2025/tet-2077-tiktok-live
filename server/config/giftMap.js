@@ -3,18 +3,20 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const LOCAL_OVERRIDE_PATH = path.join(__dirname, 'gift-map.local.json');
+const LOCAL_OVERRIDE_PATH = path.join(process.env.TET_CONFIG_DIR || __dirname, 'gift-map.local.json');
 
 export const ACTION_META = {
   like: { label: 'Thả Tim • Tiếp Củi', side: 'guard', defaultCoins: 0 },
   firecracker: { label: 'Tràng Pháo Đỏ', side: 'guard', defaultCoins: 1 },
-  lion: { label: 'Múa Lân Sư Rồng', side: 'guard', defaultCoins: 10 },
-  carp: { label: 'Cá Chép Phản Lực', side: 'guard', defaultCoins: 99 },
-  fireworks: { label: 'Pháo Hoa Giao Thừa', side: 'guard', defaultCoins: 500 },
-  auntie: { label: 'Cô Hàng Xóm', side: 'chaos', defaultCoins: 15 },
-  boss_kpi: { label: 'Sếp Giao KPI', side: 'chaos', defaultCoins: 30 },
-  mecha_nian: { label: 'Quái Niên Thép', side: 'chaos', defaultCoins: 99 },
-  traffic_rush: { label: 'Bão Kẹt Xe', side: 'chaos', defaultCoins: 1 }
+  lion: { label: 'Múa Lân Sư Rồng', side: 'guard', defaultCoins: 30 },
+  carp: { label: 'Ông Táo Cá Chép', side: 'guard', defaultCoins: 99 },
+  fireworks: { label: 'Pháo Hoa Tên Bạn', side: 'guard', defaultCoins: 500 },
+  dragon: { label: 'Rồng Vàng 2077', side: 'guard', defaultCoins: 1000 },
+  traffic_rush: { label: 'Bão Kẹt Xe', side: 'chaos', defaultCoins: 1 },
+  auntie: { label: 'Cô Hàng Xóm', side: 'chaos', defaultCoins: 10 },
+  boss_kpi: { label: 'Sếp Giao KPI', side: 'chaos', defaultCoins: 99 },
+  mecha_nian: { label: 'Quái Niên Thép', side: 'chaos', defaultCoins: 299 },
+  blackout: { label: 'Cúp Điện', side: 'chaos', defaultCoins: 699 }
 };
 
 export const DEFAULT_GIFT_CONFIG = {
@@ -26,60 +28,75 @@ export const DEFAULT_GIFT_CONFIG = {
     '!lan': 'lion',
     '!cachep': 'carp',
     '!giaothua': 'fireworks',
+    '!rong': 'dragon',
     '!cohangxom': 'auntie',
     '!sep': 'boss_kpi',
     '!kpi': 'boss_kpi',
     '!quainien': 'mecha_nian',
-    '!ketxe': 'traffic_rush'
+    '!ketxe': 'traffic_rush',
+    '!cupdien': 'blackout'
   },
+  // The first name of each list is the one advertised on screen; prices are TikTok's own.
   gifts: {
     firecracker: {
-      names: ['rose', 'tiktok', 'hoa hồng', 'heart'],
+      names: ['rose', 'tiktok', 'heart me', 'hoa hồng'],
       giftIds: [],
       minDiamonds: 1,
+      side: 'guard'
+    },
+    lion: {
+      names: ['doughnut', 'perfume', 'capybara', 'bánh rán'],
+      giftIds: [],
+      minDiamonds: 20,
+      side: 'guard'
+    },
+    carp: {
+      names: ['paper crane', 'hand heart', 'confetti', 'hạc giấy'],
+      giftIds: [],
+      minDiamonds: 99,
+      side: 'guard'
+    },
+    fireworks: {
+      names: ['money gun', 'gem gun', 'love balloon'],
+      giftIds: [],
+      minDiamonds: 450,
+      side: 'guard'
+    },
+    dragon: {
+      names: ['galaxy', 'fireworks', 'interstellar', 'lion', 'tiktok universe'],
+      giftIds: [],
+      minDiamonds: 1000,
       side: 'guard'
     },
     traffic_rush: {
-      names: ['finger heart', 'gg', 'ice cream cone', 'kẹt xe'],
+      names: ['gg', 'ice cream cone', 'finger heart', 'traffic cone', 'scooter'],
       giftIds: [],
       minDiamonds: 1,
       side: 'chaos'
     },
-    lion: {
-      names: ['doughnut', 'paper crane', 'hand heart', 'perfume', 'bánh rán', 'panda'],
+    auntie: {
+      names: ['rosa', 'friendship necklace'],
       giftIds: [],
       minDiamonds: 10,
-      side: 'guard'
-    },
-    auntie: {
-      names: ['rosa', 'heart me', 'friendship necklace', 'love you', 'tiny dino'],
-      giftIds: [],
-      minDiamonds: 15,
       side: 'chaos'
     },
     boss_kpi: {
-      names: ['sunglasses', 'hat and mustache', 'corgi', 'cap', 'boxing'],
-      giftIds: [],
-      minDiamonds: 30,
-      side: 'chaos'
-    },
-    carp: {
-      names: ['money gun', 'hand wave', 'confetti', 'swan', 'whale', 'paper'],
+      names: ['hat and mustache', 'cap', 'office penguin'],
       giftIds: [],
       minDiamonds: 99,
-      side: 'guard'
+      side: 'chaos'
     },
     mecha_nian: {
-      names: ['mishka bear', 'boxing gloves', 'dragon', 'galaxy dragon'],
+      names: ['boxing gloves', 'corgi', 'sunglasses'],
       giftIds: [],
-      minDiamonds: 99,
+      minDiamonds: 199,
       side: 'chaos'
     },
-    fireworks: {
-      names: ['galaxy', 'lion', 'tiktok universe', 'rocket', 'fireworks', 'interstellar', 'universe'],
+    blackout: {
+      names: ['swan', 'bat headwear'],
       giftIds: [],
-      minDiamonds: 500,
-      side: 'guard'
+      minDiamonds: 699,
+      side: 'chaos'
     }
   }
 };
@@ -126,6 +143,11 @@ function normalizeConfig(raw) {
         base.gifts[action] = normalizeRule(raw.gifts[action], base.gifts[action]);
       }
     }
+    // A table saved before an effect existed keeps its gifts: the new effect only gets names nobody uses yet.
+    const taken = new Set(Object.keys(base.gifts).filter((a) => raw.gifts[a]).flatMap((a) => base.gifts[a].names));
+    for (const action of Object.keys(base.gifts)) {
+      if (!raw.gifts[action]) base.gifts[action].names = base.gifts[action].names.filter((n) => !taken.has(n));
+    }
   }
   return base;
 }
@@ -159,39 +181,34 @@ export function updateGiftConfig(nextRaw) {
   return getGiftConfig();
 }
 
+/** Action of the side whose price tier fits one item. */
+function actionByPrice(side, price) {
+  const tier = Object.entries(currentConfig.gifts)
+    .filter(([, rule]) => rule.side === side)
+    .sort((a, b) => b[1].minDiamonds - a[1].minDiamonds)
+    .find(([, rule]) => price >= rule.minDiamonds);
+  return tier ? tier[0] : { guard: 'firecracker', chaos: 'traffic_rush' }[side];
+}
+
 /**
- * Resolve a TikTok gift event to one of the 7 game gift actions.
- * Priority: explicit giftId -> explicit giftName -> guard diamond tier fallback.
+ * Resolve one TikTok gift to a game action.
+ * Priority: explicit giftId -> explicit giftName -> price tier.
+ * A gift nobody configured helps the guards, unless its sender plays for the other side: then `twin` applies.
  */
-export function resolveGiftAction({ giftName = '', giftId = 0, diamondCount = 1, repeatCount = 1 } = {}) {
+export function resolveGift({ giftName = '', giftId = 0, diamondCount = 1 } = {}) {
   const normName = String(giftName || '').trim().toLowerCase();
   const numId = Number(giftId) || 0;
-  const totalDiamonds = Math.max(1, (Number(diamondCount) || 1) * (Number(repeatCount) || 1));
+  const rules = Object.entries(currentConfig.gifts);
 
-  // 1. Exact giftId match
-  if (numId > 0) {
-    for (const [action, rule] of Object.entries(currentConfig.gifts)) {
-      if (rule.giftIds.includes(numId)) return action;
-    }
-  }
+  const byId = numId > 0 && rules.find(([, rule]) => rule.giftIds.includes(numId));
+  if (byId) return { action: byId[0], twin: '' };
 
-  // 2. Exact giftName match
-  if (normName) {
-    for (const [action, rule] of Object.entries(currentConfig.gifts)) {
-      if (rule.names.includes(normName)) return action;
-    }
-  }
+  const byName = normName && rules.find(([, rule]) => rule.names.includes(normName));
+  if (byName) return { action: byName[0], twin: '' };
 
-  // 3. Diamond tier fallback (sorted descending among guard rules so unknown gifts help defend)
-  const tiers = ['fireworks', 'carp', 'lion', 'firecracker']
-    .map((action) => ({ action, min: currentConfig.gifts[action]?.minDiamonds ?? 999999 }))
-    .sort((a, b) => b.min - a.min);
-
-  for (const tier of tiers) {
-    if (totalDiamonds >= tier.min) return tier.action;
-  }
-
-  return 'firecracker';
+  // Price of one item, not of the whole combo: thirty Roses are thirty firecrackers, never one lion.
+  const price = Math.max(1, Number(diamondCount) || 1);
+  return { action: actionByPrice('guard', price), twin: actionByPrice('chaos', price) };
 }
 
 export function resolveChatCommand(comment = '') {
