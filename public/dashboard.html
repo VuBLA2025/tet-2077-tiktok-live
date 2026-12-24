@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/control-panel.css?v=20">
+  <link rel="stylesheet" href="/css/control-panel.css?v=30">
 </head>
 <body>
   <div id="toastRegion" role="region" aria-label="Thông báo" aria-live="polite" class="toast-region"></div>
@@ -91,12 +91,37 @@
           <div class="stat-k">Kết quả các ván</div>
           <div id="syncWinLoss" class="stat-v" style="font-size:14px;">0 Chín / 0 Thua</div>
         </div>
+        <div class="stat-box">
+          <div class="stat-k">Hồi đang diễn</div>
+          <div id="syncAct" class="stat-v" style="font-size:14px;">—</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-k">Mốc tim chung</div>
+          <div id="syncGoal" class="stat-v" style="font-size:14px;">—</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-k">Độ mượt sân khấu</div>
+          <div id="syncFps" class="stat-v" style="font-size:14px;">—</div>
+        </div>
       </div>
 
       <div class="row-actions">
         <button id="btnRestartRound" type="button" class="btn-rose btn-sm">🔥 Nấu mẻ bánh mới ngay</button>
+        <button id="btnQuizNow" type="button" class="btn-gold btn-sm">Ra câu đố ngay</button>
         <button id="btnResetStats" type="button" class="btn-sand btn-sm">↺ Reset Chín/Thua</button>
+        <button id="btnNewSession" type="button" class="btn-sand btn-sm">Buổi live mới (xoá Xu, cấp, bảng Top)</button>
         <span id="tiktokMetaLine" class="hint" style="margin:0;">Chưa kết nối — bấm "Mở màn hình phát dọc 9:16" để đưa vào OBS (1080×1920).</span>
+      </div>
+    </section>
+
+    <!-- NHẮC LỜI MC -->
+    <section class="card">
+      <div class="card-head">
+        <h2 class="card-title">Nhắc lời cho người dẫn</h2>
+        <span class="hint" style="margin:0;">Chỉ bạn thấy, không hiện lên sóng</span>
+      </div>
+      <div id="cueList" class="cue-list" aria-live="polite">
+        <div class="hint" style="margin:0;">Mở màn hình phát dọc 9:16 để nhận lời nhắc theo từng hồi.</div>
       </div>
     </section>
 
@@ -128,20 +153,41 @@
       </div>
 
       <hr class="sub-divider">
-      <div class="sub-heading">Kích hoạt quà / Boss thử nghiệm ngay trên sân khấu</div>
+      <div class="sub-heading">Diễn thử quà và tương tác ngay trên sân khấu</div>
 
-      <div class="row-actions" style="margin-top: 6px;">
-        <button type="button" data-action="like" class="btn-mint btn-sm">❤️ Thả Tim • Tiếp củi</button>
-        <button type="button" data-action="firecracker" class="btn-mint btn-sm">🧨 Tràng Pháo Đỏ (1 Xu)</button>
-        <button type="button" data-action="lion" class="btn-mint btn-sm">🦁 Múa Lân (10 Xu)</button>
-        <button type="button" data-action="carp" class="btn-mint btn-sm">🐟 Cá Chép (99 Xu)</button>
-        <button type="button" data-action="fireworks" class="btn-gold btn-sm">🎆 Pháo Hoa 00:00 (500 Xu)</button>
+      <div class="grid2" style="margin-top: 6px;">
+        <div class="field">
+          <label for="giftCountSelect">Số lượng mỗi lần bấm (combo)</label>
+          <select id="giftCountSelect">
+            <option value="1" selected>x1</option>
+            <option value="5">x5</option>
+            <option value="10">x10</option>
+            <option value="30">x30</option>
+            <option value="99">x99</option>
+          </select>
+        </div>
       </div>
       <div class="row-actions" style="margin-top: 8px;">
-        <button type="button" data-action="traffic_rush" class="btn-rose btn-sm">🛵 Bão Kẹt Xe (1 Xu)</button>
-        <button type="button" data-action="auntie" class="btn-rose btn-sm">👩 Cô Hàng Xóm (15 Xu)</button>
-        <button type="button" data-action="boss_kpi" class="btn-rose btn-sm">💼 Sếp Giao KPI (30 Xu)</button>
-        <button type="button" data-action="mecha_nian" class="btn-rose btn-sm">🤖 Quái Niên Thép (99 Xu)</button>
+        <button type="button" data-action="like" data-count="15" class="btn-sand btn-sm">❤️ 15 tim</button>
+        <button type="button" data-action="follow" data-count="1" class="btn-sand btn-sm">➕ Follow</button>
+        <button type="button" data-action="share" data-count="1" class="btn-sand btn-sm">↗️ Chia sẻ live</button>
+        <button type="button" data-chat="1" class="btn-sand btn-sm">Gõ 1 (Thủ)</button>
+        <button type="button" data-chat="2" class="btn-sand btn-sm">Gõ 2 (Phá)</button>
+        <button type="button" data-chat="lộc" class="btn-sand btn-sm">Gõ LỘC</button>
+      </div>
+      <div class="row-actions" style="margin-top: 8px;">
+        <button type="button" data-action="firecracker" class="btn-mint btn-sm">🧨 Tràng Pháo Đỏ</button>
+        <button type="button" data-action="lion" class="btn-mint btn-sm">🦁 Múa Lân</button>
+        <button type="button" data-action="carp" class="btn-mint btn-sm">🐟 Ông Táo Cá Chép</button>
+        <button type="button" data-action="fireworks" class="btn-gold btn-sm">🎆 Pháo Hoa Tên Bạn</button>
+        <button type="button" data-action="dragon" class="btn-gold btn-sm">🐉 Rồng Vàng 2077</button>
+      </div>
+      <div class="row-actions" style="margin-top: 8px;">
+        <button type="button" data-action="traffic_rush" class="btn-rose btn-sm">🛵 Bão Kẹt Xe</button>
+        <button type="button" data-action="auntie" class="btn-rose btn-sm">👩 Cô Hàng Xóm</button>
+        <button type="button" data-action="boss_kpi" class="btn-rose btn-sm">💼 Sếp Giao KPI</button>
+        <button type="button" data-action="mecha_nian" class="btn-rose btn-sm">🤖 Quái Niên Thép</button>
+        <button type="button" data-action="blackout" class="btn-rose btn-sm">🔌 Cúp Điện</button>
       </div>
     </section>
 
@@ -222,12 +268,13 @@
           </select>
         </div>
         <div class="field">
-          <label for="roundDurationSelect">Tốc độ chín (về 100%)</label>
+          <label for="roundDurationSelect">Nhịp nấu (đủ 5 hồi)</label>
           <select id="roundDurationSelect">
-            <option value="60">Nhanh (~60s)</option>
-            <option value="90" selected>Vừa (~90s, mặc định)</option>
-            <option value="120">Chậm (~120s)</option>
-            <option value="180">Rất chậm (~180s)</option>
+            <option value="60">Rất nhanh (60)</option>
+            <option value="90">Nhanh (90)</option>
+            <option value="120">Hơi nhanh (120)</option>
+            <option value="180" selected>Vừa (180, mặc định)</option>
+            <option value="240">Chậm (240)</option>
           </select>
         </div>
         <div class="field">
@@ -238,6 +285,22 @@
             <option value="35">35 người</option>
             <option value="50" selected>50 người (mặc định)</option>
           </select>
+        </div>
+      </div>
+
+      <div class="grid2" style="margin-top: 10px;">
+        <div class="field">
+          <label for="renderQualitySelect">Chất lượng hình 3D</label>
+          <select id="renderQualitySelect">
+            <option value="auto" selected>Tự chỉnh theo máy (mặc định)</option>
+            <option value="high">Cao (card đồ hoạ rời)</option>
+            <option value="medium">Vừa</option>
+            <option value="low">Nhẹ (máy yếu)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="likeGoalInput">Mốc tim chung đầu tiên (20 – 5.000 tim)</label>
+          <input id="likeGoalInput" type="number" min="20" max="5000" step="10" value="150">
         </div>
       </div>
 
@@ -266,11 +329,19 @@
         </label>
         <label class="check-item">
           <input id="chkAutoRestart" type="checkbox">
-          <span>Tự động nấu mẻ mới sau khi kết thúc (8s)</span>
+          <span>Tự động nấu mẻ mới sau màn kết (khoảng 15s)</span>
         </label>
         <label class="check-item">
           <input id="chkChatCommands" type="checkbox">
-          <span>Lệnh chat (!phao, !lan, !cohangxom...)</span>
+          <span>Lệnh chat miễn phí (!phao, !lan, !cohangxom...)</span>
+        </label>
+        <label class="check-item">
+          <input id="chkQuiz" type="checkbox">
+          <span>Câu đố Tết A/B/C</span>
+        </label>
+        <label class="check-item">
+          <input id="chkFortune" type="checkbox">
+          <span>Gõ LỘC rút quẻ đầu năm</span>
         </label>
       </div>
 
@@ -371,6 +442,8 @@
         </div>
       </div>
 
+      <p id="legendSource" class="hint" style="margin-top:0; margin-bottom:10px;"></p>
+
       <div id="giftRulesContainer" style="display:flex; flex-direction:column; gap:8px;"></div>
 
       <hr class="sub-divider">
@@ -380,12 +453,14 @@
         <select id="quickGiftAction">
           <option value="firecracker">🧨 Tràng Pháo Đỏ (Phe Giữ)</option>
           <option value="lion">🦁 Múa Lân Sư Rồng (Phe Giữ)</option>
-          <option value="carp">🐟 Cá Chép Phản Lực (Phe Giữ)</option>
-          <option value="fireworks">🎆 Pháo Hoa 00:00 (Phe Giữ)</option>
+          <option value="carp">🐟 Ông Táo Cá Chép (Phe Giữ)</option>
+          <option value="fireworks">🎆 Pháo Hoa Tên Bạn (Phe Giữ)</option>
+          <option value="dragon">🐉 Rồng Vàng 2077 (Phe Giữ)</option>
           <option value="traffic_rush">🛵 Bão Kẹt Xe (Phe Phá)</option>
           <option value="auntie">👩 Cô Hàng Xóm (Phe Phá)</option>
           <option value="boss_kpi">💼 Sếp Giao KPI (Phe Phá)</option>
           <option value="mecha_nian">🤖 Quái Niên Thép (Phe Phá)</option>
+          <option value="blackout">🔌 Cúp Điện (Phe Phá)</option>
         </select>
         <button id="btnQuickAssignGift" type="button" class="btn-mint">+ Gán</button>
       </div>
@@ -414,6 +489,6 @@
     </section>
   </main>
 
-  <script type="module" src="/js/dashboard.js?v=20"></script>
+  <script type="module" src="/js/dashboard.js?v=30"></script>
 </body>
 </html>

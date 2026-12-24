@@ -100,6 +100,9 @@ function checkTtsRateLimit(ip) {
   return { allowed: true, retryAfterSec: 0 };
 }
 
+/** Free actions the dashboard can rehearse next to the gifts of ACTION_META. */
+const SOCIAL_ACTIONS = new Set(['follow', 'share']);
+
 const tiktokService = new TikTokService(io);
 let latestTelemetry = null;
 
@@ -224,13 +227,15 @@ app.get('/api/gift-map', (_req, res) => {
   res.json({
     ok: true,
     actions: ACTION_META,
-    config: getGiftConfig()
+    config: getGiftConfig(),
+    legend: tiktokService.getLegend()
   });
 });
 
 app.put('/api/gift-map', requireDirectorAuth, (req, res) => {
   const updated = updateGiftConfig(req.body || {});
   io.emit('gift:config', updated);
+  tiktokService.emitLegend();
   res.json({ ok: true, config: updated });
 });
 
@@ -238,6 +243,7 @@ app.put('/api/gift-map', requireDirectorAuth, (req, res) => {
 io.on('connection', (socket) => {
   socket.emit('tiktok:status', tiktokService.getStatus());
   socket.emit('gift:config', getGiftConfig());
+  socket.emit('gift:legend', tiktokService.getLegend());
   socket.emit('stage:settings', getStageSettings());
   if (latestTelemetry) {
     socket.emit('game:state_sync', latestTelemetry);
@@ -268,13 +274,19 @@ io.on('connection', (socket) => {
 
   socket.on('director:action', (payload = {}) => {
     const action = String(payload.action || '').trim();
-    if (!ACTION_META[action]) return;
+    if (!ACTION_META[action] && !SOCIAL_ACTIONS.has(action)) return;
+    // A rehearsal gift looks exactly like the real one: same name, price and icon as on screen.
+    const gift = tiktokService.getLegend().items[action];
+    const count = Math.max(1, Math.min(999, Math.round(Number(payload.count) || 1)));
     io.emit('game:action', {
       action,
       user: String(payload.user || 'Minh Quân 2077').trim() || 'Minh Quân 2077',
       avatarUrl: String(payload.avatarUrl || '').trim(),
-      coins: payload.coins ?? ACTION_META[action].defaultCoins,
-      giftName: String(payload.giftName || ACTION_META[action].label),
+      coins: payload.coins ?? (gift ? gift.coins * count : 0),
+      count,
+      likeCount: action === 'like' ? count : 0,
+      giftName: String(payload.giftName || gift?.gift || ''),
+      giftIcon: gift?.icon || '',
       source: 'director'
     });
   });

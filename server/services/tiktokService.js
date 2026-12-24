@@ -1,6 +1,8 @@
 import { TikTokLiveConnection, WebcastEvent, ControlEvent } from 'tiktok-live-connector';
-import { resolveGiftAction, resolveChatCommand } from '../config/giftMap.js';
+import { getGiftConfig, resolveChatCommand, resolveGift } from '../config/giftMap.js';
 import { buildAvatarProxyPath } from './avatarProxy.js';
+import { GiftCatalog, normalizeGift } from './giftCatalog.js';
+import { GiftTracker } from './giftTracker.js';
 
 function pickAvatarUrl(userObj, rawData) {
   const candidates = [
@@ -35,7 +37,8 @@ export class TikTokService {
   constructor(io) {
     this.io = io;
     this.connection = null;
-    this.recentGiftKeys = new Map();
+    this.catalog = new GiftCatalog();
+    this.gifts = new GiftTracker();
     this.status = {
       state: 'DISCONNECTED', // DISCONNECTED | CONNECTING | CONNECTED | ERROR
       username: '',
@@ -54,15 +57,13 @@ export class TikTokService {
     this.io.emit('tiktok:status', this.getStatus());
   }
 
-  isDuplicateGift(key) {
-    const now = Date.now();
-    for (const [k, ts] of this.recentGiftKeys.entries()) {
-      if (now - ts > 1500) this.recentGiftKeys.delete(k);
-    }
-    const prev = this.recentGiftKeys.get(key);
-    if (prev && now - prev < 600) return true;
-    this.recentGiftKeys.set(key, now);
-    return false;
+  /** Name, price and icon to show for each action, from the connected room when there is one. */
+  getLegend() {
+    return this.catalog.legend(getGiftConfig());
+  }
+
+  emitLegend() {
+    this.io.emit('gift:legend', this.getLegend());
   }
 
   async connect(rawUsername, { sessionId: customSessionId = '' } = {}) {
@@ -105,6 +106,8 @@ export class TikTokService {
       }
       this.status.lastError = '';
       this.emitStatus();
+      this.catalog.setRoomGifts(conn.availableGifts);
+      this.emitLegend();
       return this.getStatus();
     } catch (err) {
       this.status.state = 'ERROR';
@@ -180,6 +183,21 @@ export class TikTokService {
       });
     });
 
+    for (const [event, action] of [[WebcastEvent.FOLLOW, 'follow'], [WebcastEvent.SHARE, 'share']]) {
+      conn.on(event, (data) => {
+        if (this.connection !== conn) return;
+        const user = extractUser(data);
+        this.io.emit('game:action', {
+          action,
+          user: user.nickname,
+          uniqueId: user.uniqueId,
+          avatarUrl: user.avatarUrl,
+          coins: 0,
+          source: 'tiktok'
+        });
+      });
+    }
+
     conn.on(WebcastEvent.CHAT, (data) => {
       if (this.connection !== conn) return;
       const user = extractUser(data);
@@ -212,46 +230,35 @@ export class TikTokService {
     conn.on(WebcastEvent.GIFT, (data) => {
       if (this.connection !== conn) return;
       const user = extractUser(data);
-      const giftDetails = data?.extendedGiftInfo || data?.gift || {};
-      const giftId = Number(data?.giftId || giftDetails?.id || 0);
-      const giftName = String(giftDetails?.name || data?.giftName || `Gift #${giftId || '?'}`);
-      const unitDiamonds = Math.max(1, Number(giftDetails?.diamondCount || data?.diamondCount || 1));
-      const repeatCount = Math.max(1, Number(data?.repeatCount || 1));
-      const giftType = Number(giftDetails?.type ?? data?.giftType ?? 0);
-      const isStreakable = giftType === 1 || Boolean(giftDetails?.combo);
-      const isRepeatEnd = data?.repeatEnd === 1 || data?.repeatEnd === true;
+      // The room's gift list (raw JSON) and the message itself (protobuf) each describe the gift; either may be missing.
+      const listed = normalizeGift(data?.extendedGiftInfo);
+      const sent = normalizeGift(data?.gift);
+      const giftId = Number(data?.giftId || listed?.id || sent?.id || 0);
+      const giftName = listed?.name || sent?.name || `Gift #${giftId || '?'}`;
+      const unitCoins = Math.max(1, listed?.coins || sent?.coins || 1);
 
-      if (isStreakable && !isRepeatEnd) {
-        this.io.emit('tiktok:streak', {
-          user: user.nickname,
-          avatarUrl: user.avatarUrl,
-          giftName,
-          repeatCount
-        });
-        return;
-      }
-
-      const dedupKey = `${user.uniqueId}:${giftId}:${data?.groupId || ''}:${repeatCount}`;
-      if (this.isDuplicateGift(dedupKey)) return;
-
-      const totalCoins = unitDiamonds * repeatCount;
-      const action = resolveGiftAction({
-        giftName,
+      const { delta, combo } = this.gifts.track({
+        msgId: String(data?.common?.msgId || ''),
+        userId: user.uniqueId,
         giftId,
-        diamondCount: unitDiamonds,
-        repeatCount
+        groupId: String(data?.groupId || ''),
+        repeatCount: data?.repeatCount,
+        repeatEnd: data?.repeatEnd === 1 || data?.repeatEnd === true,
+        streakable: Boolean((listed || sent)?.streakable)
       });
+      if (delta === 0) return;
 
       this.io.emit('game:action', {
-        action,
+        ...resolveGift({ giftName, giftId, diamondCount: unitCoins }),
         user: user.nickname,
         uniqueId: user.uniqueId,
         avatarUrl: user.avatarUrl,
-        coins: totalCoins,
-        giftName: repeatCount > 1 ? `${giftName} x${repeatCount}` : giftName,
+        coins: unitCoins * delta,
+        count: delta,
+        comboCount: combo,
+        giftName,
+        giftIcon: buildAvatarProxyPath(listed?.icon || sent?.icon) || '',
         giftId,
-        diamondCount: unitDiamonds,
-        repeatCount,
         source: 'tiktok'
       });
     });
@@ -260,6 +267,11 @@ export class TikTokService {
   async disconnect() {
     const conn = this.connection;
     this.connection = null;
+    this.gifts.reset();
+    if (this.catalog.room.size > 0) {
+      this.catalog.clear();
+      this.emitLegend();
+    }
     if (conn) {
       try {
         await conn.disconnect();

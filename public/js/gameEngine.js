@@ -1,2932 +1,1291 @@
-import { drawCircularAvatar, loadAvatar } from './avatarCache.js?v=20';
-import { preloadSprites, getSprite, drawCenteredSprite } from './spriteAtlas.js?v=20';
+// Rules of Tet 2077. Pure simulation: no DOM, no timers and injectable randomness/storage,
+// so the overlay, the balance simulator and the Node tests all run exactly the same game.
+import {
+  ACTION_INFO, ACTS, BOSS_LINES, BOSS_NAMES, CUES, FORTUNES, MC, MOCK_CHATS, MOCK_USERS, QUIZ, YARD_STEPS, actIndex, fill, storyClock
+} from './storyScript.js?v=30';
 
-function drawGoldenCrown(c, cx, cy, width = 14, height = 9) {
-  const hw = width * 0.5;
-  c.save();
-  c.beginPath();
-  c.moveTo(cx - hw * 0.85, cy + height * 0.45);
-  c.lineTo(cx - hw, cy - height * 0.3);
-  c.lineTo(cx - hw * 0.42, cy + height * 0.08);
-  c.lineTo(cx, cy - height * 0.55);
-  c.lineTo(cx + hw * 0.42, cy + height * 0.08);
-  c.lineTo(cx + hw, cy - height * 0.3);
-  c.lineTo(cx + hw * 0.85, cy + height * 0.45);
-  c.closePath();
+const STATS_KEY = 'tet2077_round_stats_v1';
+const SESSION_KEY = 'tet2077_session_v1';
+const SESSION_TTL_MS = 3 * 3600 * 1000;
+const MAX_VIEWERS = 3000;
+const VIP_COINS = 5;
 
-  const grad = c.createLinearGradient(cx, cy - height * 0.55, cx, cy + height * 0.45);
-  grad.addColorStop(0, '#fef08a');
-  grad.addColorStop(0.5, '#facc15');
-  grad.addColorStop(1, '#d97706');
-  c.fillStyle = grad;
-  c.fill();
-  c.strokeStyle = '#92400e';
-  c.lineWidth = Math.max(0.9, width * 0.075);
-  c.stroke();
+export const GATE_Z = -14.3;
 
-  c.fillStyle = '#ef4444';
-  c.beginPath();
-  c.arc(cx, cy + height * 0.14, Math.max(1.1, width * 0.09), 0, Math.PI * 2);
-  c.fill();
-  c.restore();
-}
-
-const ROUND_STATS_STORAGE_KEY = 'tet2077_round_stats_v1';
-
-function loadRoundStats() {
-  try {
-    const raw = localStorage.getItem(ROUND_STATS_STORAGE_KEY);
-    if (!raw) return { won: 0, lost: 0 };
-    const parsed = JSON.parse(raw);
-    return {
-      won: Math.max(0, Math.floor(Number(parsed?.won) || 0)),
-      lost: Math.max(0, Math.floor(Number(parsed?.lost) || 0))
-    };
-  } catch {
-    return { won: 0, lost: 0 };
-  }
-}
-
-function saveRoundStats(won, lost) {
-  try {
-    localStorage.setItem(ROUND_STATS_STORAGE_KEY, JSON.stringify({ won, lost }));
-  } catch {
-    // Ignore storage quota / sandbox restriction
-  }
-}
-
-function buildDefenderSlots() {
-  const slots = [
-    { ox: 0,    oy: -68, scale: 1.0 },
-    { ox: -82,  oy: -52, scale: 1.0 },
-    { ox: 82,   oy: -52, scale: 1.0 },
-    { ox: -108, oy: -12, scale: 1.0 },
-    { ox: 108,  oy: -12, scale: 1.0 },
-    { ox: -102, oy: 24,  scale: 1.0 },
-    { ox: 102,  oy: 24,  scale: 1.0 },
-    { ox: -54,  oy: 52,  scale: 0.96 },
-    { ox: 54,   oy: 52,  scale: 0.96 },
-    { ox: 0,    oy: 54,  scale: 0.94 }
+/** Standing spots, metres from the pot. x is mirrored for the right-hand side. */
+export const SLOTS = (() => {
+  const rows = [
+    [0.2, [2.1, 2.9, 3.65]], [-0.75, [2.1, 2.9, 3.7]], [1.15, [2.15, 2.95]],
+    [-3.75, [2.0, 2.8, 3.6]], [-4.65, [2.05, 2.85, 3.65]], [-5.55, [2.0, 2.8, 3.6]], [-6.45, [2.05, 2.85, 3.65]], [-7.35, [2.0, 2.8, 3.6]],
+    [2.1, [1.75, 2.6]]
   ];
+  const out = [];
+  for (const [z, xs] of rows) for (const x of xs) out.push({ x: -x, z }, { x, z });
+  return out;
+})();
+const CHAOS_ORDER = SLOTS.map((_, i) => i).sort((a, b) => {
+  const rank = (s) => (s.x > 0 ? 0 : 40) + (s.z < -3 ? s.z : 20 - s.z);
+  return rank(SLOTS[a]) - rank(SLOTS[b]);
+});
 
-  const rings = [
-    { rx: 132, ry: 82,  scale: 0.92, minAng: -Math.PI * 0.92, maxAng: Math.PI * 0.92, steps: 22 },
-    { rx: 156, ry: 98,  scale: 0.86, minAng: -Math.PI * 0.94, maxAng: Math.PI * 0.94, steps: 26 },
-    { rx: 168, ry: 112, scale: 0.82, minAng: -Math.PI * 0.96, maxAng: -Math.PI * 0.04, steps: 24 }
-  ];
-
-  const tryPush = (ox, oy, scale, minDist = 26) => {
-    if (slots.length >= 50) return;
-    if (ox < -164 || ox > 164 || oy < -112 || oy > 54) return;
-    const potNorm = (ox * ox) / (70 * 70) + ((oy + 2) * (oy + 2)) / (52 * 52);
-    if (potNorm < 1.0) return;
-    for (const s of slots) {
-      if (Math.hypot(ox - s.ox, oy - s.oy) < minDist) return;
-    }
-    slots.push({ ox: Math.round(ox), oy: Math.round(oy), scale });
-  };
-
-  for (const r of rings) {
-    for (let i = 0; i <= r.steps && slots.length < 50; i++) {
-      const sideIdx = i % 2 === 0 ? Math.floor(i / 2) : r.steps - Math.floor(i / 2);
-      const ang = r.minAng + (sideIdx / r.steps) * (r.maxAng - r.minAng);
-      tryPush(Math.sin(ang) * r.rx, -Math.cos(ang) * r.ry, r.scale, 26);
-    }
-  }
-
-  for (let row = 0; row < 2 && slots.length < 50; row++) {
-    const oy = -94 - row * 16;
-    const cols = [-156, -128, -100, -72, -44, -14, 14, 44, 72, 100, 128, 156];
-    for (const ox of cols) {
-      tryPush(ox, oy, 0.80, 22);
-    }
-  }
-
-  for (let minDist = 22; minDist >= 15 && slots.length < 50; minDist -= 2) {
-    for (let oy = -110; oy <= 52 && slots.length < 50; oy += 17) {
-      for (let ox = -160; ox <= 160 && slots.length < 50; ox += 22) {
-        tryPush(ox, oy, 0.82, minDist);
-      }
-    }
-  }
-  return slots;
-}
-
-const DEFENDER_SLOTS = buildDefenderSlots();
-
-export const LOGICAL_W = 384;
-export const LOGICAL_H = 682;
-const GAME_DURATION = 90;
-
-const MOCK_USERS = [
-  'hoang_nam.hn', 'thao_linh_sg', 'duc_anh_99', 'my_duyen_43',
-  'tuan_kiet_2k3', 'ngoc_tram_tet', 'khanh_vy_official', 'hai_dang_tech',
-  'phuong_anh.vn', 'quoc_bao_dev', 'be_bap_2027', 'minh_thu_bep',
-  'anh_tuan_98', 'linh_chi_cuti', 'nam_khanh_live', 'huyen_trang_88',
-  'bao_ngoc_baby', 'gia_minh_pro', 'kim_ngan_07', 'thien_an_95',
-  'quynh_nhu_sg', 'minh_tri_02', 'thanh_dat_hn', 'ngoc_han_2027',
-  'van_hau_fan', 'diem_my_99', 'tien_dat_cook', 'hong_nhung_tet',
-  'nhat_minh_86', 'bao_chau_hp', 'thanh_tuyen_dn', 'trung_kien_kr',
-  'yen_nhi_kute', 'hoai_nam_04', 'huong_giang_live', 'minh_nhat_ct',
-  'lan_phuong_96', 'duy_khanh_01', 'thu_thao_hn', 'tuan_vu_93',
-  'ha_vy_2k5', 'quang_huy_79', 'thuy_tien_89', 'thanh_son_05',
-  'nha_phuong_68', 'dinh_bac_10', 'thanh_van_22', 'viet_anh_00',
-  'mai_phuong_55', 'phuoc_thinh_36'
+export const MOBS = {
+  traffic: { hp: 72, speed: 2.15, dmg: 125, cook: 0.45, y: 0.9 },
+  deadline: { hp: 118, speed: 1.55, dmg: 185, cook: 0.8, y: 0.9 },
+  bill: { hp: 54, speed: 1.8, dmg: 95, cook: 0.35, y: 1.5 }
+};
+export const BOSSES = {
+  auntie: { hp: 880, speed: 1.35, dmg: 165, cook: 0.55, every: 2.7, stop: [-1.35, -4.2], shot: 'bubble', y: 1.7, scale: 1 },
+  boss_kpi: { hp: 1450, speed: 1.45, dmg: 230, cook: 0.8, every: 3.1, stop: [1.35, -4.9], shot: 'stamp', y: 2.0, scale: 0.98 },
+  mecha_nian: { hp: 2700, speed: 1.1, dmg: 310, cook: 1.1, every: 3.5, stop: [0, -5.9], shot: 'fire', y: 2.4, scale: 1 }
+};
+const ACT_WAVES = [
+  { every: 6.4, mix: ['traffic', 'traffic', 'bill'] },
+  { every: 4.3, mix: ['bill', 'traffic', 'bill', 'traffic'] },
+  { every: 3.1, mix: ['deadline', 'deadline', 'bill', 'traffic'] },
+  { every: 3.7, mix: ['deadline', 'traffic', 'bill'] },
+  { every: 2.3, mix: ['traffic', 'deadline', 'bill', 'deadline'] }
+];
+/** Story beats, fired once per round when the cakes reach this percentage. */
+const BEATS = [
+  { at: 6, k: 'fortune' }, { at: 20, k: 'quiz' }, { at: 32, k: 'auntie' }, { at: 48, k: 'boss_kpi' }, { at: 57, k: 'quiz' }, { at: 66, k: 'mecha_nian' }
 ];
 
-const AUNTIE_MESSAGES = [
-  'Lương tháng mấy chục củ rồi cháu?',
-  'Bao giờ dẫn người yêu về ra mắt?',
-  'Sao năm nay trông tròn trịa thế?',
-  'Con cô mới mua xe hơi đấy!',
-  'Thưởng Tết năm nay mấy tháng lương?'
-];
+/** Tuned by simulation (test/balance.test.js): rooms that help settle near three wins in four, rooms that pay for chaos lose more than half. */
+export const BALANCE = {
+  sparkDmg: 33, sparkFire: 0.22, npcBossHp: 0.42, giftBossHp: 0.6, mobDmg: 0.8, bossDmg: 0.6, regen: 0.002,
+  crowdBossHp: 0.05, crowdMobHp: 0.024, crowdSpawn: 0.014, villagerDmg: 19, villagerLevel: 3, slipper: 13,
+  // During an SOS the pot is a little tougher, so quick hands really can save it.
+  sosGuard: 0.62, sosSaved: 0.42,
+  // Each win makes the next night harder, each loss easier.
+  threatUp: 1.13, threatDown: 0.8, threatMin: 0.55, threatMax: 2.4
+};
 
-const LIVE_COMMENTS = [
-  'Nhìn nồi bánh chưng bốc khói ấm áp quá trời luôn!',
-  'Cô hàng xóm lại hỏi lương kìa, đốt pháo đuổi cổ đi!',
-  'Giọng MC AI nghe cuốn thật sự haha',
-  'Tiếp củi phụ anh em ơi nồi sắp sôi mạnh rồi!',
-  'Trời ơi ai thả sếp giao KPI đêm 30 ác dữ vậy!',
-  'Đoàn múa lân chạy ra nhìn đã mắt quá!',
-  'Xin vía Cá Chép năm mới thuận buồm xuôi gió nhé'
-];
+const GUARD_TINTS = [0xd2232b, 0xe8792a, 0x1f8a5b, 0x2a6fd1, 0xc9356f, 0xd9a21b, 0x0f9aa8, 0x8a4fd0];
+const CHAOS_TINTS = [0x5a2a86, 0x7a1f52, 0x3b2f7a, 0x6b1f2f];
 
-const FORTUNES = [
-  { title: 'QUẺ THƯỢNG THƯỢNG — ĐẠI CÁT', text: '"Năm mới sự nghiệp thăng hoa, tài lộc gõ cửa, sếp tự động duyệt nghỉ phép dài ngày."' },
-  { title: 'QUẺ KHAI XUÂN PHÁT TÀI', text: '"Tiền vào như nước sông Đà, đầu tư đâu thắng đó, cả năm bình an vô sự."' },
-  { title: 'QUẺ NHÂN DUYÊN VIÊN MÃN', text: '"Hết cảnh cô hàng xóm hỏi thăm, năm nay gặp đúng người thương chân thành."' },
-  { title: 'QUẺ BÁNH CHƯNG TRÒN ĐẦY', text: '"Gia đạo sum vầy, sức khỏe dồi dào, mọi dự định đều chín muồi rực rỡ."' }
-];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-function roundRect(c, x, y, w, h, r) {
-  c.beginPath();
-  c.moveTo(x + r, y);
-  c.lineTo(x + w - r, y);
-  c.quadraticCurveTo(x + w, y, x + w, y + r);
-  c.lineTo(x + w, y + h - r);
-  c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-  c.lineTo(x + r, y + h);
-  c.quadraticCurveTo(x, y + h, x, y + h - r);
-  c.lineTo(x, y + r);
-  c.quadraticCurveTo(x, y, x + r, y);
-  c.closePath();
+export const xpForLevel = (n) => Math.round(20 * Math.pow(Math.max(0, n - 1), 1.6));
+export function levelOf(xp) {
+  let n = 1;
+  while (n < 99 && xp >= xpForLevel(n + 1)) n++;
+  return n;
 }
 
-function drawHeartShape(c, x, y, size) {
-  c.beginPath();
-  c.moveTo(x, y);
-  c.bezierCurveTo(x - size, y - size * 0.8, x - size * 1.4, y + size * 0.4, x, y + size * 1.2);
-  c.bezierCurveTo(x + size * 1.4, y + size * 0.4, x + size, y - size * 0.8, x, y);
-  c.fill();
-}
-
-function drawCornerPlant(c, x, y, dir) {
-  c.save();
-  c.fillStyle = '#3f2317';
-  c.beginPath();
-  c.moveTo(x - 14, y - 16);
-  c.lineTo(x + 14, y - 16);
-  c.lineTo(x + 10, y + 4);
-  c.lineTo(x - 10, y + 4);
-  c.closePath();
-  c.fill();
-
-  c.fillStyle = '#14331b';
-  c.beginPath();
-  c.arc(x, y - 28, 18, 0, Math.PI * 2);
-  c.fill();
-
-  c.fillStyle = '#ea580c';
-  const fruits = [[-7, -30], [5, -34], [8, -22], [-4, -20], [0, -39]];
-  for (const [fx, fy] of fruits) {
-    c.beginPath();
-    c.arc(x + fx * dir, y + fy, 2.6, 0, Math.PI * 2);
-    c.fill();
-  }
-  c.restore();
-}
-
-function drawBlossomBranch(c, startX, startY, dir, petalColor, coreColor) {
-  c.save();
-  c.strokeStyle = '#36211a';
-  c.lineCap = 'round';
-  c.lineWidth = 4;
-  c.beginPath();
-  c.moveTo(startX, startY);
-  c.quadraticCurveTo(startX + 45 * dir, startY + 12, startX + 95 * dir, startY - 8);
-  c.stroke();
-
-  c.lineWidth = 2.2;
-  c.beginPath();
-  c.moveTo(startX + 35 * dir, startY + 5);
-  c.quadraticCurveTo(startX + 58 * dir, startY + 26, startX + 82 * dir, startY + 22);
-  c.stroke();
-
-  const blossoms = [
-    [26, 2, 5.5], [48, 8, 6.5], [70, 2, 6], [92, -7, 5],
-    [56, 20, 5.5], [78, 22, 6], [36, -6, 4.5]
-  ];
-  for (const [bx, by, br] of blossoms) {
-    const px = startX + bx * dir;
-    const py = startY + by;
-    c.fillStyle = petalColor;
-    for (let k = 0; k < 5; k++) {
-      const a = (k / 5) * Math.PI * 2;
-      c.beginPath();
-      c.arc(px + Math.cos(a) * br * 0.6, py + Math.sin(a) * br * 0.6, br * 0.55, 0, Math.PI * 2);
-      c.fill();
-    }
-    c.fillStyle = coreColor;
-    c.beginPath();
-    c.arc(px, py, br * 0.3, 0, Math.PI * 2);
-    c.fill();
-  }
-  c.restore();
-}
-
-function drawMiniBanhChung(c, x, y, size, rot) {
-  c.save();
-  c.translate(x, y);
-  c.rotate(rot);
-  const g = c.createLinearGradient(-size / 2, -size / 2, size / 2, size / 2);
-  g.addColorStop(0, '#22c55e');
-  g.addColorStop(0.5, '#15803d');
-  g.addColorStop(1, '#14532d');
-  c.fillStyle = g;
-  c.strokeStyle = '#052e16';
-  c.lineWidth = 1;
-  roundRect(c, -size / 2, -size / 2, size, size * 0.78, 3);
-  c.fill();
-  c.stroke();
-
-  c.strokeStyle = '#fef08a';
-  c.lineWidth = 1.3;
-  c.beginPath();
-  c.moveTo(-size / 2, -size * 0.11);
-  c.lineTo(size / 2, -size * 0.11);
-  c.moveTo(0, -size / 2);
-  c.lineTo(0, size * 0.28);
-  c.stroke();
-  c.restore();
+/** Lower-case, accent-free form used to understand chat ("Thủ!" -> "thu"). */
+export function plain(text) {
+  return String(text || '').toLowerCase().replace(/đ/g, 'd').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
 }
 
 export class TetBanhChungGame {
-  constructor({
-    canvas,
-    stageContainer,
-    soundFx,
-    aiVoice,
-    autoLive = false,
-    transparentBg = false,
-    onHudUpdate = null,
-    onGiftToast = null,
-    onLiveChat = null,
-    onRoundEnd = null
-  }) {
-    this.canvas = canvas;
-    this.ctx = canvas.getContext('2d');
-    this.stageContainer = stageContainer;
-    this.soundFx = soundFx;
-    this.aiVoice = aiVoice;
-
-    this.onHudUpdate = onHudUpdate;
-    this.onGiftToast = onGiftToast;
-    this.onLiveChat = onLiveChat;
-    this.onRoundEnd = onRoundEnd;
-
-    this.bgCache = document.createElement('canvas');
-    this.bgCtx = this.bgCache.getContext('2d');
-
-    this.pixelW = LOGICAL_W;
-    this.pixelH = LOGICAL_H;
-    this.lastTime = 0;
-    this.rafId = 0;
-    this.resizeObserver = null;
-
-    const initialRoundStats = loadRoundStats();
-
-    this.state = {
-      running: true,
-      autoLive: Boolean(autoLive),
-      transparentBg: Boolean(transparentBg),
-      roundDuration: GAME_DURATION,
-      maxDefenders: 50,
-      petalLevel: 'low',
-      botSpeed: 'medium',
-      showSpotlight: true,
-      roundsWon: initialRoundStats.won,
-      roundsLost: initialRoundStats.lost,
-      timeLeft: GAME_DURATION,
-      cookProgress: 0,
-      cookDropFlash: 0,
-      potMaxHp: 10000,
-      potHp: 10000,
-      potShieldTimer: 0,
-      fireBoostTimer: 0,
-      freezeTimer: 0,
-      screenShake: 0,
-      skyFlash: 0,
-      midnightOverlay: 0,
-      vipName: '',
-      vipAvatarUrl: '',
-      vipTimer: 0,
-      camZoom: 1,
-      camX: LOGICAL_W * 0.5,
-      camY: LOGICAL_H * 0.5,
-      vipSpotlight: null,
-      vipQueue: [],
-
-      likes: 18420,
-      viewers: 2640,
-      totalCoins: 0,
-      kills: 0,
-      donors: {},
-      roundSideDonors: { guard: {}, attack: {} },
-
-      defenders: [],
-      enemies: [],
-      projectiles: [],
-      chatBubbles: [],
-      particles: [],
-      steamClouds: [],
-      embers: [],
-      paperScraps: [],
-      petals: [],
-      lions: [],
-      carps: [],
-      envelopes: [],
-      fireworkRockets: [],
-      floatingHearts: [],
-      floatingLabels: [],
-
-      enemySpawnTimer: 1.0,
-      autoEventTimer: 2.0,
-      bossSpawnedAt30: false
+  constructor({ onEvent = () => {}, storage = null, rng = Math.random, now = () => Date.now(), settings = {} } = {}) {
+    this.onEvent = onEvent;
+    this.storage = storage;
+    this.rng = rng;
+    this.now = now;
+    this.settings = {
+      roundDuration: 180, potMaxHp: 10000, maxDefenders: 50, autoLive: false, botSpeed: 'medium', autoRestart: true,
+      showSpotlight: true, transparentBg: false, quizEnabled: true, fortuneEnabled: true, likeGoal: 150, ...settings
     };
+    this.t = 0;
+    this.nextId = 1;
+    this.viewers = new Map();
+    this.slots = new Array(SLOTS.length).fill(null);
+    this.combos = new Map();
+    this.cues = [];
+    this.lastPick = new Map();
+    this.likes = 0;
+    this.roomViewers = 0;
+    this.totalLikesRoom = 0;
+    this.totalCoins = 0;
+    this.yardLevel = 0;
+    this.kills = 0;
+    this.roundNo = 0;
+    this.threat = 1;
+    this.winStreak = 0;
+    this.goal = { value: 0, target: this.settings.likeGoal, n: 0, idle: 0 };
+    this.chain = { n: 0, t: 0, last: '' };
+    this.stats = this.readJson(STATS_KEY) || {};
+    this.roundsWon = Math.max(0, Number(this.stats.roundsWon) || 0);
+    this.roundsLost = Math.max(0, Number(this.stats.roundsLost) || 0);
+    this.saveT = 10;
+    this.botT = 1;
+    this.quietT = 0;
+    this.restoreSession();
+    this.startRound(true);
   }
 
-  start() {
-    preloadSprites('5');
-    this.resizeCanvas();
-    this.initAtmosphere();
-    this.initDefenders();
-    this.bindResize();
-    this.emitHud();
-    this.lastTime = performance.now();
+  // ---------------------------------------------------------------- helpers
 
-    const loop = (ts) => {
-      const dt = Math.min(Math.max((ts - this.lastTime) / 1000, 0), 0.05);
-      this.lastTime = ts;
-      this.update(dt);
-      this.draw();
-      this.rafId = requestAnimationFrame(loop);
-    };
-    this.rafId = requestAnimationFrame(loop);
+  emit(type, payload = {}) { this.onEvent(type, payload); }
+  rand(a, b) { return a + this.rng() * (b - a); }
+
+  /** Random pick that avoids repeating the previous one for the same list. */
+  pick(list, key = null) {
+    if (list.length < 2) return list[0];
+    let i = Math.floor(this.rng() * list.length);
+    if (key !== null) {
+      if (i === this.lastPick.get(key)) i = (i + 1) % list.length;
+      this.lastPick.set(key, i);
+    }
+    return list[i];
   }
 
-  destroy() {
-    if (this.rafId) cancelAnimationFrame(this.rafId);
-    if (this.resizeObserver) this.resizeObserver.disconnect();
-    window.removeEventListener('resize', this._onResize);
+  say(key, vars = {}, { mood = 'excited', priority = false } = {}) {
+    const list = Array.isArray(key) ? key : MC[key];
+    if (!list) return;
+    this.emit('mc', { key: Array.isArray(key) ? 'act' : key, text: fill(this.pick(list, Array.isArray(key) ? 'act' : key), vars), mood, priority });
   }
 
-  bindResize() {
-    this._onResize = () => this.resizeCanvas();
-    window.addEventListener('resize', this._onResize);
-    if (typeof ResizeObserver !== 'undefined' && this.stageContainer) {
-      this.resizeObserver = new ResizeObserver(() => this.resizeCanvas());
-      this.resizeObserver.observe(this.stageContainer);
+  cue(key, vars = {}, tone = 'info') {
+    const raw = CUES[key];
+    if (!raw) return;
+    const text = fill(Array.isArray(raw) ? this.pick(raw, `cue:${key}`) : raw, vars);
+    this.cues.unshift({ id: this.nextId++, key, text, tone, at: this.now() });
+    this.cues.length = Math.min(this.cues.length, 6);
+  }
+
+  text(x, y, z, text, tone = 'gold') { this.emit('text', { x, y, z, text, tone }); }
+
+  readJson(key) {
+    try {
+      return JSON.parse(this.storage?.getItem(key) || 'null');
+    } catch {
+      return null;
     }
   }
 
-  getPotPos() {
-    return {
-      x: LOGICAL_W * 0.5,
-      y: LOGICAL_H * 0.775,
-      r: Math.max(24, Math.min(LOGICAL_W * 0.145, 56))
-    };
+  writeJson(key, value) {
+    try {
+      this.storage?.setItem(key, JSON.stringify(value));
+    } catch {
+      // Storage can be full or blocked inside a browser source; the show goes on without it.
+    }
   }
 
-  resizeCanvas() {
-    const rect = this.stageContainer?.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const cssW = Number.isFinite(rect?.width) && rect.width >= 10 ? rect.width : LOGICAL_W;
-    const cssH = Number.isFinite(rect?.height) && rect.height >= 10 ? rect.height : LOGICAL_H;
-
-    this.pixelW = Math.max(1, Math.round(cssW * dpr));
-    this.pixelH = Math.max(1, Math.round(cssH * dpr));
-    this.canvas.width = this.pixelW;
-    this.canvas.height = this.pixelH;
-
-    // Scale logical 384x682 scene cleanly into native pixel canvas (e.g. 1080x1920 OBS)
-    this.ctx.setTransform(this.pixelW / LOGICAL_W, 0, 0, this.pixelH / LOGICAL_H, 0, 0);
-    this.buildRealisticBackground();
-  }
-
-  buildRealisticBackground() {
-    const scaleX = this.pixelW / LOGICAL_W;
-    const scaleY = this.pixelH / LOGICAL_H;
-    this.bgCache.width = this.pixelW;
-    this.bgCache.height = this.pixelH;
-    this.bgCtx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
-
-    const safeW = LOGICAL_W;
-    const safeH = LOGICAL_H;
-    const horizonY = safeH * 0.30;
-
-    // 1. Sky
-    const skyGrad = this.bgCtx.createLinearGradient(0, 0, 0, horizonY + 30);
-    skyGrad.addColorStop(0, '#070912');
-    skyGrad.addColorStop(0.55, '#111424');
-    skyGrad.addColorStop(1, '#261a24');
-    this.bgCtx.fillStyle = skyGrad;
-    this.bgCtx.fillRect(0, 0, safeW, horizonY + 30);
-
-    // Distant skyline
-    this.bgCtx.fillStyle = 'rgba(20, 24, 38, 0.7)';
-    const towers = [
-      [0.06, 0.14, 24], [0.16, 0.10, 18], [0.28, 0.16, 28],
-      [0.68, 0.12, 22], [0.79, 0.08, 26], [0.90, 0.15, 22]
-    ];
-    for (const [tx, ty, tw] of towers) {
-      const bx = safeW * tx;
-      const by = safeH * ty;
-      this.bgCtx.fillRect(bx, by, tw, horizonY - by);
-      this.bgCtx.fillStyle = 'rgba(255, 210, 140, 0.18)';
-      for (let wy = by + 6; wy < horizonY - 12; wy += 8) {
-        for (let wx = bx + 4; wx < bx + tw - 5; wx += 6) {
-          if ((wx * wy) % 3 !== 0) this.bgCtx.fillRect(wx, wy, 2.5, 3);
-        }
-      }
-      this.bgCtx.fillStyle = 'rgba(20, 24, 38, 0.7)';
-    }
-
-    // Bokeh lights
-    const bokehColors = ['rgba(255,180,90,0.12)', 'rgba(255,95,85,0.10)', 'rgba(130,200,255,0.08)'];
-    for (let i = 0; i < 16; i++) {
-      const bx = (i * 73) % safeW;
-      const by = horizonY - 8 - ((i * 37) % 58);
-      const br = 6 + (i % 4) * 5;
-      const g = this.bgCtx.createRadialGradient(bx, by, 0, bx, by, br);
-      g.addColorStop(0, bokehColors[i % bokehColors.length]);
-      g.addColorStop(1, 'rgba(0,0,0,0)');
-      this.bgCtx.fillStyle = g;
-      this.bgCtx.beginPath();
-      this.bgCtx.arc(bx, by, br, 0, Math.PI * 2);
-      this.bgCtx.fill();
-    }
-
-    // 2. Wall & traditional tile roof
-    const wallTop = horizonY - 12;
-    const wallBottom = horizonY + 34;
-    const wallGrad = this.bgCtx.createLinearGradient(0, wallTop, 0, wallBottom);
-    wallGrad.addColorStop(0, '#2a1d19');
-    wallGrad.addColorStop(1, '#1a1210');
-    this.bgCtx.fillStyle = wallGrad;
-    this.bgCtx.fillRect(0, wallTop, safeW, wallBottom - wallTop);
-
-    const doorW = safeW * 0.28;
-    const doorX = (safeW - doorW) / 2;
-    const doorGlow = this.bgCtx.createLinearGradient(doorX, wallTop, doorX, wallBottom);
-    doorGlow.addColorStop(0, '#7c2d12');
-    doorGlow.addColorStop(1, '#3b150b');
-    this.bgCtx.fillStyle = doorGlow;
-    this.bgCtx.fillRect(doorX, wallTop + 4, doorW, wallBottom - wallTop - 4);
-
-    this.bgCtx.strokeStyle = 'rgba(20, 10, 6, 0.7)';
-    this.bgCtx.lineWidth = 1.5;
-    for (let dx = doorX + 8; dx < doorX + doorW; dx += 10) {
-      this.bgCtx.beginPath();
-      this.bgCtx.moveTo(dx, wallTop + 4);
-      this.bgCtx.lineTo(dx, wallBottom);
-      this.bgCtx.stroke();
-    }
-
-    this.bgCtx.fillStyle = '#991b1b';
-    this.bgCtx.fillRect(doorX - 10, wallTop + 6, 7, 30);
-    this.bgCtx.fillRect(doorX + doorW + 3, wallTop + 6, 7, 30);
-    this.bgCtx.fillStyle = 'rgba(253, 224, 71, 0.7)';
-    this.bgCtx.fillRect(doorX - 8, wallTop + 10, 3, 22);
-    this.bgCtx.fillRect(doorX + doorW + 5, wallTop + 10, 3, 22);
-
-    this.bgCtx.fillStyle = '#181113';
-    this.bgCtx.fillRect(0, wallTop - 7, safeW, 11);
-    this.bgCtx.strokeStyle = 'rgba(255, 200, 150, 0.14)';
-    this.bgCtx.lineWidth = 1;
-    for (let rx = 0; rx < safeW; rx += 14) {
-      this.bgCtx.beginPath();
-      this.bgCtx.arc(rx + 7, wallTop + 4, 7, Math.PI, 0);
-      this.bgCtx.stroke();
-    }
-
-    // 3. Courtyard terracotta tiles
-    const floorGrad = this.bgCtx.createLinearGradient(0, wallBottom, 0, safeH);
-    floorGrad.addColorStop(0, '#181110');
-    floorGrad.addColorStop(0.45, '#241715');
-    floorGrad.addColorStop(0.82, '#2d1a16');
-    floorGrad.addColorStop(1, '#140c0b');
-    this.bgCtx.fillStyle = floorGrad;
-    this.bgCtx.fillRect(0, wallBottom, safeW, Math.max(1, safeH - wallBottom));
-
-    this.bgCtx.strokeStyle = 'rgba(8, 5, 4, 0.52)';
-    this.bgCtx.lineWidth = 1;
-    const floorSpan = Math.max(1, safeH - wallBottom);
-    let y = wallBottom;
-    let row = 0;
-    while (y < safeH) {
-      const progress = (y - wallBottom) / floorSpan;
-      const rowH = 11 + progress * 26;
-      this.bgCtx.beginPath();
-      this.bgCtx.moveTo(0, y);
-      this.bgCtx.lineTo(safeW, y);
-      this.bgCtx.stroke();
-
-      const cols = 7;
-      const brickW = safeW / cols;
-      const offset = (row % 2) * (brickW * 0.5);
-      for (let c = -1; c <= cols + 1; c++) {
-        const topX = c * brickW + offset;
-        const skew = (topX - safeW / 2) * (0.04 + progress * 0.08);
-        if ((c + row * 3) % 4 === 0) {
-          this.bgCtx.fillStyle = 'rgba(255, 160, 110, 0.025)';
-          this.bgCtx.fillRect(topX + skew, y, brickW, rowH);
-        }
-        this.bgCtx.beginPath();
-        this.bgCtx.moveTo(topX + skew, y);
-        this.bgCtx.lineTo(topX + skew * 1.15, y + rowH);
-        this.bgCtx.stroke();
-      }
-      y += rowH;
-      row++;
-    }
-
-    drawCornerPlant(this.bgCtx, 26, wallBottom + 6, 1);
-    drawCornerPlant(this.bgCtx, safeW - 26, wallBottom + 6, -1);
-    drawBlossomBranch(this.bgCtx, 0, safeH * 0.14, 1, '#f472b6', '#fbcfe8');
-    drawBlossomBranch(this.bgCtx, safeW, safeH * 0.16, -1, '#facc15', '#fef08a');
-  }
-
-  initAtmosphere() {
-    const counts = { off: 0, low: 8, medium: 16, high: 28 };
-    const targetCount = counts[this.state.petalLevel] ?? 8;
-    this.state.petals = [];
-    for (let i = 0; i < targetCount; i++) {
-      this.state.petals.push({
-        x: Math.random() * LOGICAL_W,
-        y: Math.random() * LOGICAL_H,
-        size: 2.5 + Math.random() * 2.5,
-        speedY: 14 + Math.random() * 20,
-        sway: Math.random() * Math.PI * 2,
-        color: Math.random() > 0.45 ? 'rgba(244, 114, 182, 0.75)' : 'rgba(250, 204, 21, 0.75)'
+  restoreSession() {
+    const s = this.readJson(SESSION_KEY);
+    if (!s || this.now() - Number(s.at || 0) > SESSION_TTL_MS) return;
+    this.totalCoins = Math.max(0, Number(s.coins) || 0);
+    this.likes = Math.max(0, Number(s.likes) || 0);
+    this.yardLevel = YARD_STEPS.filter((y) => this.totalCoins >= y.coins).length;
+    for (const v of Array.isArray(s.viewers) ? s.viewers : []) {
+      if (!v?.id || !v?.name) continue;
+      const w = this.viewer({ id: String(v.id), name: v.name, avatarUrl: v.avatarUrl });
+      Object.assign(w, {
+        xp: Number(v.xp) || 0, coins: Number(v.coins) || 0, atk: Number(v.atk) || 0, likes: Number(v.likes) || 0,
+        team: v.team === 'chaos' ? 'chaos' : 'guard', followed: Boolean(v.followed)
       });
-    }
-    this.state.steamClouds = [];
-    this.state.embers = [];
-  }
-
-  setPetalLevel(level) {
-    const counts = { off: 0, low: 8, medium: 16, high: 28 };
-    if (!Object.hasOwn(counts, level)) return;
-    this.state.petalLevel = level;
-    const targetCount = counts[level];
-    while (this.state.petals.length > targetCount) this.state.petals.pop();
-    while (this.state.petals.length < targetCount) {
-      this.state.petals.push({
-        x: Math.random() * LOGICAL_W,
-        y: Math.random() * LOGICAL_H,
-        size: 2.5 + Math.random() * 2.5,
-        speedY: 14 + Math.random() * 20,
-        sway: Math.random() * Math.PI * 2,
-        color: Math.random() > 0.45 ? 'rgba(244, 114, 182, 0.75)' : 'rgba(250, 204, 21, 0.75)'
-      });
+      w.level = levelOf(w.xp);
     }
   }
 
-  applySettings(settings = {}) {
-    if (!settings || typeof settings !== 'object') return;
-    if (typeof settings.transparentBg === 'boolean') this.setTransparentBg(settings.transparentBg);
-    if (typeof settings.autoLive === 'boolean') this.setAutoLive(settings.autoLive);
-    if (typeof settings.showSpotlight === 'boolean') this.state.showSpotlight = settings.showSpotlight;
-    if (settings.petalLevel) this.setPetalLevel(settings.petalLevel);
-    if (settings.botSpeed) this.state.botSpeed = settings.botSpeed;
-    if (Number.isFinite(Number(settings.roundDuration))) {
-      const dur = Math.max(30, Math.min(300, Math.round(Number(settings.roundDuration))));
-      this.state.roundDuration = dur;
+  saveSession() {
+    const viewers = [...this.viewers.values()].filter((v) => !v.bot && v.xp > 0)
+      .sort((a, b) => b.coins - a.coins || b.xp - a.xp).slice(0, 200)
+      .map(({ id, name, avatarUrl, xp, coins, atk, likes, team, followed }) => ({ id, name, avatarUrl, xp, coins, atk, likes, team, followed }));
+    this.writeJson(SESSION_KEY, { at: this.now(), coins: this.totalCoins, likes: this.likes, viewers });
+  }
+
+  // ---------------------------------------------------------------- viewers
+
+  viewer({ id = '', name = '', avatarUrl = '', bot = false } = {}) {
+    const cleanName = String(name || id || 'Khách').trim().slice(0, 40) || 'Khách';
+    const key = String(id || `n:${cleanName}`);
+    let v = this.viewers.get(key);
+    if (!v) {
+      if (this.viewers.size >= MAX_VIEWERS) this.pruneViewers();
+      let h = 7;
+      for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) | 0;
+      // Extra mixing: look-alike ids (user01, user02…) must not end up dressed the same.
+      const seed = (Math.imul(h ^ (h >>> 13), 0x5bd1e995) >>> 0) / 4294967296;
+      v = {
+        id: key, name: cleanName, avatarUrl: '', bot, team: 'guard', xp: 0, level: 1, coins: 0, atk: 0, likes: 0,
+        roundCoins: 0, roundAtk: 0, roundScore: 0, likeXp: 0, lastSeen: this.t, chatXpT: -9, fortuneT: -999, shareT: -999, followed: false,
+        boost: 0, throwT: 0, cd: 1 + seed * 2, slot: -1, born: this.t, seed, tint: GUARD_TINTS[Math.floor(seed * GUARD_TINTS.length)], crownT: 0, active: false
+      };
+      this.viewers.set(key, v);
     }
-    if (Number.isFinite(Number(settings.potMaxHp))) {
-      const nextMax = Math.max(500, Math.min(100000, Math.round(Number(settings.potMaxHp))));
-      if (nextMax !== this.state.potMaxHp) {
-        const ratio = this.state.potMaxHp > 0 ? this.state.potHp / this.state.potMaxHp : 1;
-        this.state.potMaxHp = nextMax;
-        this.state.potHp = this.state.running
-          ? Math.min(nextMax, Math.max(1, Math.round(ratio * nextMax)))
-          : nextMax;
-        this.emitHud();
+    v.name = cleanName;
+    if (avatarUrl) v.avatarUrl = String(avatarUrl);
+    v.lastSeen = this.t;
+    return v;
+  }
+
+  pruneViewers() {
+    const old = [...this.viewers.values()].filter((v) => v.coins === 0 && v.atk === 0 && v.slot < 0).sort((a, b) => a.lastSeen - b.lastSeen);
+    for (const v of old.slice(0, Math.ceil(MAX_VIEWERS / 4))) this.viewers.delete(v.id);
+  }
+
+  /** Give the viewer a spot in the yard; the quietest free visitor makes room when it is full. */
+  seat(v) {
+    if (v.slot >= 0) return true;
+    const cap = Math.min(this.settings.maxDefenders, SLOTS.length);
+    const used = this.slots.reduce((n, s) => n + (s ? 1 : 0), 0);
+    if (used >= cap) {
+      let out = null;
+      for (const id of this.slots) {
+        const w = id && this.viewers.get(id);
+        if (!w || w.lastSeen >= v.lastSeen) continue;
+        const rank = (x) => (x.roundCoins + x.roundAtk > 0 ? 2 : 0) + (x.active ? 1 : 0);
+        if (rank(w) > (v.active ? 1 : 0) && rank(w) >= 2) continue;
+        if (!v.active && w.active) continue;
+        if (!out || rank(w) < rank(out) || (rank(w) === rank(out) && w.lastSeen < out.lastSeen)) out = w;
+      }
+      if (!out) return false;
+      this.unseat(out);
+    }
+    const order = v.team === 'chaos' ? CHAOS_ORDER : SLOTS.map((_, i) => i);
+    const spot = order.find((i) => !this.slots[i]);
+    if (spot === undefined) return false;
+    this.slots[spot] = v.id;
+    v.slot = spot;
+    v.born = this.t;
+    return true;
+  }
+
+  unseat(v) {
+    if (v.slot >= 0) this.slots[v.slot] = null;
+    v.slot = -1;
+  }
+
+  addXp(v, xp) {
+    v.xp += xp;
+    v.roundScore += xp;
+    const level = levelOf(v.xp);
+    if (level > v.level) {
+      v.level = level;
+      v.boost = Math.max(v.boost, 5);
+      this.emit('level', { viewer: v, level });
+      if ([3, 5, 8, 10, 15, 20].includes(level)) this.say('levelUp', { n: v.name, g: level });
+    }
+  }
+
+  addTeam(side, points) { this.teams[side] += points; }
+
+  /** 0 = Pha dominates, 1 = Thu dominates. */
+  tug() { return (this.teams.guard + 40) / (this.teams.guard + this.teams.chaos + 80); }
+
+  touch(v) {
+    v.active = true;
+    this.quietT = 0;
+    this.seat(v);
+  }
+
+  pos(v) {
+    if (this.thrones?.guard?.id === v.id) return { x: -3.25, y: 1.3, z: -2.3 };
+    if (this.thrones?.chaos?.id === v.id) return { x: 3.25, y: 1.3, z: -2.3 };
+    const s = SLOTS[v.slot];
+    return s ? { x: s.x, y: 0, z: s.z } : { x: v.team === 'chaos' ? 2.4 : -2.4, y: 0, z: 0.4 };
+  }
+
+  // ---------------------------------------------------------------- viewer input
+
+  handleJoin(who) {
+    const v = this.viewer(who);
+    const fresh = v.slot < 0;
+    this.seat(v);
+    if (fresh && v.slot >= 0) this.emit('join', { viewer: v });
+  }
+
+  handleLike(who, count = 1) {
+    const v = this.viewer(who);
+    const n = clamp(Math.round(Number(count) || 1), 1, 500);
+    this.touch(v);
+    v.likes += n;
+    this.likes += n;
+    v.likeXp += n;
+    if (v.likeXp >= 5) {
+      const gain = Math.floor(v.likeXp / 5);
+      v.likeXp -= gain * 5;
+      this.addXp(v, gain);
+    }
+    v.boost = Math.min(9, Math.max(v.boost, 1.6) + n * 0.12);
+    this.likeRate += n;
+    this.addTeam(v.team, n);
+    if (this.phase === 'cooking') {
+      // One tap matters in a quiet room and still counts, less, in a crowded one.
+      const gain = (n * 1.5) / (1 + this.likeRate / 26);
+      this.fire = v.team === 'chaos' ? Math.max(0, this.fire - gain * 0.35) : Math.min(100, this.fire + gain);
+      if (v.team === 'guard') {
+        if (this.sosT > 0) this.heal(this.maxHp * 0.0022 * Math.min(n, 30), false);
+        if (this.blackoutT > 0) this.blackoutT = Math.max(0, this.blackoutT - Math.min(n, 30) * 0.05);
       }
     }
-    if (Number.isFinite(Number(settings.maxDefenders))) {
-      const cap = Math.max(4, Math.min(50, Math.round(Number(settings.maxDefenders))));
-      this.state.maxDefenders = cap;
-      if (this.state.defenders.length > cap) {
-        this.state.defenders.length = cap;
+    this.goal.value += n;
+    this.goal.idle = 0;
+    this.emit('like', { viewer: v, n });
+    if (this.goal.value >= this.goal.target) this.reachGoal();
+    else if (!this.goal.called && this.goal.value >= this.goal.target * 0.82) {
+      this.goal.called = true;
+      this.cue('goal', {}, 'hot');
+    }
+  }
+
+  reachGoal() {
+    const n = this.goal.n + 1;
+    const target = Math.min(5000, Math.ceil((this.goal.target * 1.35) / 50) * 50);
+    this.goal = { value: 0, target, n, idle: 0, called: false };
+    this.burstT = 8;
+    this.fire = 100;
+    for (const e of this.living()) this.hurt(e, 130 + 25 * n, null);
+    this.emit('burst', { n });
+    this.say('burst', {}, { priority: true });
+  }
+
+  handleChat(who, text) {
+    const v = this.viewer(who);
+    this.touch(v);
+    if (this.t - v.chatXpT > 3) {
+      v.chatXpT = this.t;
+      this.addXp(v, 2);
+      this.addTeam(v.team, 5);
+    }
+    v.boost = Math.max(v.boost, 2.5);
+    const s = plain(text);
+    if (!s) return;
+    const answer = s.match(/^(?:dap an |chon |cau )?([abc])$/);
+    if (answer && this.quiz?.phase === 'open') {
+      this.answerQuiz(v, answer[1].toUpperCase());
+      return;
+    }
+    if (/^(1|thu|giu|phe thu|giu bep|team thu|phe 1)$/.test(s)) this.setTeam(v, 'guard');
+    else if (/^(2|pha|phe pha|pha bep|team pha|phe 2)$/.test(s)) this.setTeam(v, 'chaos');
+    else if (this.settings.fortuneEnabled && s.length <= 28 && /\bloc\b/.test(s)) this.drawFortune(v);
+  }
+
+  setTeam(v, team) {
+    if (v.team === team) return;
+    v.team = team;
+    v.tint = team === 'chaos' ? CHAOS_TINTS[Math.floor(v.seed * CHAOS_TINTS.length)] : GUARD_TINTS[Math.floor(v.seed * GUARD_TINTS.length)];
+    this.unseat(v);
+    this.seat(v);
+    this.emit('team', { viewer: v, team });
+  }
+
+  drawFortune(v) {
+    if (this.t - v.fortuneT < 90 || this.fortunes.length >= 10) return;
+    v.fortuneT = this.t;
+    this.addXp(v, 4);
+    this.fortunes.push({ viewer: v, card: this.pick(FORTUNES, 'fortune') });
+  }
+
+  handleFollow(who) {
+    const v = this.viewer(who);
+    this.touch(v);
+    if (v.followed) return;
+    v.followed = true;
+    this.addXp(v, 15);
+    this.addTeam(v.team, 30);
+    v.boost = Math.max(v.boost, 10);
+    this.heal(this.maxHp * 0.015, false);
+    this.emit('follow', { viewer: v });
+    this.say('follow', { n: v.name });
+  }
+
+  handleShare(who) {
+    const v = this.viewer(who);
+    this.touch(v);
+    if (this.t - v.shareT < 60) return;
+    v.shareT = this.t;
+    this.addXp(v, 15);
+    this.addTeam(v.team, 30);
+    v.boost = Math.max(v.boost, 10);
+    this.frozenT = Math.max(this.frozenT, 3);
+    for (const e of this.living()) if (!e.boss) e.z = Math.max(GATE_Z, e.z - 1.6);
+    this.emit('share', { viewer: v });
+    this.say('share', { n: v.name });
+  }
+
+  // ---------------------------------------------------------------- gifts
+
+  /**
+   * One gift event. `count` is how many items this event adds (never the running combo total),
+   * `coins` is what those items cost together, `twin` replaces `action` when the sender plays for chaos.
+   */
+  handleGift(who, { action: wanted, twin = '', coins = 0, count = 1, giftName = '', giftIcon = '', comboCount = 0 } = {}) {
+    const v = this.viewer(who);
+    const action = twin && v.team === 'chaos' ? twin : wanted;
+    const info = ACTION_INFO[action];
+    if (!info) return;
+    const n = clamp(Math.round(Number(count) || 1), 1, 9999);
+    const paid = Math.max(0, Math.round(Number(coins) || 0));
+    const side = info.side;
+    this.touch(v);
+    if (v.team !== side && v.roundCoins + v.roundAtk === 0) this.setTeam(v, side);
+    v.boost = Math.max(v.boost, 12);
+    if (side === 'guard') {
+      v.coins += paid;
+      v.roundCoins += paid;
+    } else {
+      v.atk += paid;
+      v.roundAtk += paid;
+    }
+    this.addXp(v, Math.min(20000, paid * 10));
+    this.addTeam(side, paid * 10);
+    this.addCoins(paid);
+
+    const ck = `${v.id}:${action}`;
+    const old = this.combos.get(ck);
+    const combo = old && this.t - old.t < 9 ? { n: old.n + n, coins: old.coins + paid, t: this.t } : { n, coins: paid, t: this.t };
+    combo.n = Math.max(combo.n, Number(comboCount) || 0);
+    this.combos.set(ck, combo);
+    if (this.combos.size > 400) for (const [k, c] of this.combos) if (this.t - c.t > 30) this.combos.delete(k);
+
+    if (this.chain.t <= 0) this.chain = { n: 0, t: 0, last: '' };
+    if (this.chain.last !== v.id) this.chain.n += 1;
+    this.chain.last = v.id;
+    this.chain.t = 30;
+    const mult = this.chainMult() * (this.sosT > 0 && side === 'guard' ? 2 : 1);
+
+    this.crownThrone(side, v);
+    this.emit('gift', {
+      action, side, viewer: v, coins: paid, count: n, combo: combo.n, comboCoins: combo.coins, giftName, giftIcon, mult,
+      vip: this.settings.showSpotlight !== false && paid >= VIP_COINS, first: combo.n === n
+    });
+    if (combo.n === n || [10, 30, 66, 99, 188, 520, 999].some((m) => combo.n >= m && combo.n - n < m)) {
+      this.say(action, { n: v.name }, { priority: paid >= VIP_COINS, mood: side === 'chaos' ? 'sarcastic' : 'excited' });
+    }
+    if (paid >= 99) this.cue('bigGift', { n: v.name }, 'gift');
+    if (this.phase === 'cooking') this.applyGift(action, n, mult, v);
+  }
+
+  chainMult() { return 1 + Math.min(1, Math.floor(this.chain.n / 3) * 0.25); }
+
+  addCoins(paid) {
+    this.totalCoins += paid;
+    const level = YARD_STEPS.filter((y) => this.totalCoins >= y.coins).length;
+    if (level > this.yardLevel) {
+      this.yardLevel = level;
+      this.emit('yard', { level, name: YARD_STEPS[level - 1].name });
+      this.say('yard', { g: YARD_STEPS[level - 1].name });
+    }
+  }
+
+  crownThrone(side, v) {
+    const key = side === 'guard' ? 'roundCoins' : 'roundAtk';
+    const cur = this.thrones[side];
+    if (v[key] <= 0) return;
+    if (cur && cur.id !== v.id && this.viewers.get(cur.id)?.[key] >= v[key]) return;
+    const prev = cur && cur.id !== v.id ? cur : null;
+    const fresh = !cur || cur.id !== v.id;
+    this.thrones[side] = { id: v.id, name: v.name, avatarUrl: v.avatarUrl, coins: v[key] };
+    const other = side === 'guard' ? 'chaos' : 'guard';
+    if (this.thrones[other]?.id === v.id) this.thrones[other] = this.topThrone(other, v.id);
+    if (fresh) {
+      this.emit('throne', { side, leader: this.thrones[side], prev });
+      if (prev) {
+        this.say('throne', { n: v.name });
+        this.cue('throne', { n: v.name }, 'gift');
       }
     }
   }
 
-  initDefenders() {
-    this.state.defenders = [];
-    if (!this.state.autoLive) return;
-    const maxCap = this.state.maxDefenders || 50;
-    const initialCount = Math.min(maxCap, 12);
-    for (let i = 0; i < initialCount; i++) {
-      const name = MOCK_USERS[i % MOCK_USERS.length];
-      this.addDefender(name, i, '', false);
+  topThrone(side, skipId) {
+    const key = side === 'guard' ? 'roundCoins' : 'roundAtk';
+    let best = null;
+    for (const v of this.viewers.values()) if (v.id !== skipId && v[key] > 0 && (!best || v[key] > best[key])) best = v;
+    return best ? { id: best.id, name: best.name, avatarUrl: best.avatarUrl, coins: best[key] } : null;
+  }
+
+  applyGift(action, n, mult, v) {
+    const at = this.pos(v);
+    switch (action) {
+      case 'firecracker': {
+        const shots = Math.min(9, 2 + n);
+        const dmg = (62 * Math.max(1, (3 * n) / shots)) * mult;
+        const foes = this.living().sort((a, b) => b.z - a.z);
+        for (let i = 0; i < shots; i++) {
+          const e = foes[i % Math.max(1, foes.length)];
+          this.shoot({
+            kind: 'cracker', big: n >= 5 || i === 0, from: [at.x, at.y + 1.2, at.z], target: e?.id ?? null, delay: i * 0.09,
+            to: e ? [e.x, 0.9, e.z] : [this.rand(-1.6, 1.6), 0.2, this.rand(-6.5, -3.2)], dur: this.rand(0.45, 0.65), arc: 1.9, dmg, aoe: 1.3, by: v.id
+          });
+        }
+        this.fire = Math.min(100, this.fire + 5 * Math.min(n, 12));
+        this.addCook(0.1 * Math.min(n, 30));
+        break;
+      }
+      case 'lion':
+        this.summon('lion', 9, 3, n, v, mult);
+        this.fire = Math.min(100, this.fire + 14);
+        break;
+      case 'carp':
+        this.summon('carp', 9, 2.5, n, v, mult);
+        this.shieldT = Math.max(this.shieldT, 7 + 1.5 * (n - 1));
+        this.heal(this.maxHp * (0.13 + 0.05 * Math.min(8, n - 1)) * mult);
+        this.addCook(3 * Math.min(n, 4));
+        break;
+      case 'fireworks':
+        for (const e of this.living()) this.hurt(e, 460 * n * mult, v.id);
+        this.heal(this.maxHp * 0.14 * mult);
+        this.addCook(5);
+        this.cookBoostT = Math.max(this.cookBoostT, 12);
+        this.fire = 100;
+        this.emit('skyName', { viewer: v, count: n });
+        break;
+      case 'dragon':
+        this.summon('dragon', 13, 13, n, v, mult);
+        this.shieldT = Math.max(this.shieldT, 14);
+        this.heal(this.maxHp * 0.45 * mult);
+        this.addCook(8);
+        this.cookBoostT = Math.max(this.cookBoostT, 14);
+        this.fire = 100;
+        this.emit('skyName', { viewer: v, count: n, delay: 5.5 });
+        break;
+      case 'traffic_rush': {
+        const k = Math.min(6, n);
+        for (let i = 0; i < k; i++) this.spawn('traffic', { sender: v, scale: 1.12 + Math.min(0.55, (n - k) * 0.03), hp: 1.25 * Math.max(1, n / k) * mult, delay: i * 0.5 });
+        break;
+      }
+      case 'auntie':
+      case 'boss_kpi':
+      case 'mecha_nian': {
+        const cur = this.living().find((e) => e.type === action);
+        if (cur) {
+          // A second gift feeds the boss instead of stacking a clone.
+          cur.maxHp += BOSSES[action].hp * 0.6 * n * mult;
+          cur.hp = Math.min(cur.maxHp, cur.hp + BOSSES[action].hp * 0.8 * n * mult);
+          cur.scale = Math.min(cur.baseScale * 1.3, cur.scale + 0.05 * n);
+          cur.rage = Math.min(1.7, cur.rage + 0.12 * n);
+          cur.sender = { name: v.name, avatarUrl: v.avatarUrl };
+          this.emit('bossFed', { type: action, viewer: v });
+        } else this.spawn(action, { sender: v, hp: (BALANCE.giftBossHp + 0.35 * (n - 1)) * mult });
+        break;
+      }
+      case 'blackout':
+        this.blackoutT = Math.max(this.blackoutT, 7 + 2 * (n - 1));
+        this.shieldT = 0;
+        this.fire = Math.max(0, this.fire - 45);
+        for (let i = 0; i < 5; i++) this.spawn('traffic', { sender: i === 0 ? v : null, hp: 1.1 * mult, delay: i * 0.45 });
+        this.emit('blackout', { viewer: v });
+        break;
+      default:
+        break;
     }
   }
 
-  addDefender(name, idxOverride = null, avatarUrl = '', isReal = false) {
-    if (avatarUrl) loadAvatar(avatarUrl);
-    const now = performance.now();
-    const realFlag = Boolean(isReal || avatarUrl);
-    const existing = this.state.defenders.find((d) => d.name === name);
-    if (existing) {
-      if (avatarUrl) existing.avatarUrl = avatarUrl;
-      if (realFlag) existing.isReal = true;
-      existing.boostTimer = 6;
-      existing.lastActiveAt = now;
-      return existing;
+  summon(type, dur, extra, n, v, mult) {
+    const sender = { name: v.name, avatarUrl: v.avatarUrl };
+    const cur = this.summons.find((s) => s.type === type);
+    if (cur && type !== 'dragon') {
+      cur.dur = Math.min(cur.t + 32, cur.dur + extra * n);
+      cur.power = Math.min(6, cur.power + n);
+      cur.sender = sender;
+      cur.by = v.id;
+      return;
     }
+    const s = { id: this.nextId++, type, t: 0, dur: type === 'dragon' ? dur : Math.min(30, dur + extra * (n - 1)), power: Math.min(6, n), mult, sender, by: v.id, tick: 0 };
+    if (cur) {
+      if (this.dragonQueue.length < 4) this.dragonQueue.push(s);
+    } else this.summons.push(s);
+    if (type === 'dragon' && n > 1) for (let i = 1; i < Math.min(n, 3); i++) this.dragonQueue.push({ ...s, id: this.nextId++, t: 0 });
+  }
 
-    const maxCap = this.state.maxDefenders || 50;
-    if (this.state.defenders.length >= maxCap) {
-      const pool = this.state.defenders.filter((d) => !d.isReal);
-      const candidates = pool.length > 0 ? pool : this.state.defenders;
-      let pick = candidates[0];
-      for (const c of candidates) {
-        if ((c.lastActiveAt || 0) < (pick.lastActiveAt || 0)) pick = c;
-      }
-      pick.name = name;
-      pick.avatarUrl = avatarUrl || '';
-      pick.isReal = realFlag;
-      pick.boostTimer = 6;
-      pick.lastActiveAt = now;
-      return pick;
+  // ---------------------------------------------------------------- combat
+
+  living() { return this.enemies.filter((e) => !(e.deadT > 0) && e.wait <= 0); }
+
+  crowd() {
+    let guards = 0;
+    let chaos = 0;
+    for (const id of this.slots) {
+      const v = id && this.viewers.get(id);
+      if (!v) continue;
+      if (v.team === 'chaos') chaos++;
+      else guards++;
     }
+    return { guards, chaos };
+  }
 
-    const idx = idxOverride !== null ? idxOverride : this.state.defenders.length;
-    const angle = Math.PI + 0.3 + (idx / Math.max(1, maxCap - 1)) * (Math.PI - 0.6);
-    const outfits = ['#b91c1c', '#d97706', '#047857', '#be123c', '#0369a1', '#9333ea'];
-    const created = {
-      name,
-      avatarUrl: avatarUrl || '',
-      isReal: realFlag,
-      slotIndex: idx % DEFENDER_SLOTS.length,
-      angle,
-      phase: Math.random() * Math.PI * 2,
-      outfit: outfits[idx % outfits.length],
-      cooldown: Math.random() * 0.5,
-      boostTimer: 4,
-      vipCrownTimer: 0,
-      recoil: 0,
-      lastActiveAt: now
+  spawn(type, { sender = null, hp = 1, scale = 1, delay = 0 } = {}) {
+    const boss = BOSSES[type];
+    const def = boss || MOBS[type];
+    if (!def || (!boss && this.enemies.length >= 34)) return null;
+    const actK = [1, 1.12, 1.3, 1.42, 1.55][this.act];
+    const max = def.hp * hp * actK * this.threat * (1 + this.guards * (boss ? BALANCE.crowdBossHp : BALANCE.crowdMobHp));
+    const e = {
+      id: this.nextId++, type, boss: Boolean(boss), x: boss ? boss.stop[0] * 0.3 : this.rand(-1.05, 1.05), z: GATE_Z - 0.4, tx: boss ? boss.stop[0] : this.rand(-1.0, 1.0),
+      hp: max, maxHp: max, age: 0, seed: this.rng(), scale: scale * (boss?.scale ?? this.rand(0.92, 1.08)), baseScale: boss?.scale ?? 1, state: 'walk', atkT: 0, cd: 1.1, hitT: 0, deadT: 0,
+      wait: delay, rage: 1, sender: sender ? { name: sender.name, avatarUrl: sender.avatarUrl } : null
     };
-    this.state.defenders.push(created);
-    return created;
+    this.enemies.push(e);
+    if (boss) {
+      this.emit('bossSpawn', { type, name: BOSS_NAMES[type], sender: e.sender });
+      this.cue('boss', { b: BOSS_NAMES[type] }, 'hot');
+    }
+    return e;
   }
 
-  buildVipThankYouLine({ user, giftName, coins, side }) {
-    const cleanGift = giftName || 'siêu quà Tết';
-    if (side === 'chaos') {
-      if (coins >= 99) {
-        return `Trời đất ơi đại gia VIP ${user} vừa ném hẳn ${cleanGift} ${coins} Xu chấn động cả xóm! Quá chất luôn anh em ơi, phòng Thủ mau đỡ gấp!`;
+  hurt(e, dmg, byId) {
+    if (e.deadT > 0) return;
+    e.hp -= dmg;
+    e.hitT = 0.12;
+    if (dmg >= 40 && this.textBudget > 0) {
+      this.textBudget -= 1;
+      this.text(e.x, (BOSSES[e.type] || MOBS[e.type]).y + 1.1 + (e.boss ? 1.4 : 0.4), e.z, String(Math.round(dmg)), dmg >= 220 ? 'crit' : 'hit');
+    }
+    if (e.hp > 0) return;
+    e.hp = 0;
+    e.deadT = 0.55;
+    this.kills++;
+    const v = byId && this.viewers.get(byId);
+    if (v) this.addXp(v, e.boss ? 20 : 1);
+    this.emit('enemyDown', { type: e.type, boss: e.boss, x: e.x, z: e.z, by: v || null });
+    if (e.boss) {
+      this.addCook(2);
+      this.heal(this.maxHp * 0.05);
+      this.say('bossDown', { b: BOSS_NAMES[e.type] }, { priority: true });
+    }
+  }
+
+  shoot({ kind, from, to, dur = 0.6, arc = 1.4, dmg = 0, cook = 0, target = null, aoe = 0, by = null, big = false, delay = 0, text = '', side = 'guard' }) {
+    if (this.shots.length > 90) return;
+    this.shots.push({ id: this.nextId++, kind, from, to: [...to], t: -delay, dur, arc, dmg, cook, target, aoe, by, big, text, side });
+  }
+
+  heal(amount, show = true) {
+    if (this.phase !== 'cooking') return;
+    const before = this.hp;
+    this.hp = Math.min(this.maxHp, this.hp + amount);
+    if (show && this.hp - before > this.maxHp * 0.01) this.emit('heal', { amount: this.hp - before });
+  }
+
+  addCook(pct) {
+    if (this.phase !== 'cooking') return;
+    this.cook = Math.min(this.nianAlive() ? 90 : 100, this.cook + pct);
+  }
+
+  nianAlive() { return this.gate && this.enemies.some((e) => e.type === 'mecha_nian' && !(e.deadT > 0)); }
+
+  hitPot(dmg, cook, kind) {
+    if (this.phase !== 'cooking') return;
+    if (this.shieldT > 0) {
+      this.emit('potHit', { shield: true, kind, dmg: 0 });
+      return;
+    }
+    const real = dmg * (this.burstT > 0 ? 0.5 : 1) * (this.sosT > 0 ? BALANCE.sosGuard : 1) * (0.85 + 0.15 * this.threat);
+    this.hp = Math.max(0, this.hp - real);
+    this.cook = Math.max(ACTS[this.act].at, this.cook - cook);
+    this.cookDropFlash = 0.8;
+    this.sinceHit = 0;
+    this.emit('potHit', { shield: false, kind, dmg: real });
+    if (this.hp <= 0) this.endRound(false);
+    else if (this.hp < this.maxHp * 0.3 && this.sosCd <= 0) {
+      this.sosT = 13;
+      this.sosCd = 45;
+      this.emit('sos', { state: 'on' });
+      this.say('sos', {}, { priority: true });
+      this.cue('sos', {}, 'hot');
+    }
+  }
+
+  // ---------------------------------------------------------------- quiz
+
+  openQuiz(force = false) {
+    if (this.quiz || this.phase !== 'cooking' || (!force && !this.settings.quizEnabled)) return false;
+    if (!this.quizBag?.length) {
+      this.quizBag = QUIZ.map((_, i) => i);
+      for (let i = this.quizBag.length - 1; i > 0; i--) {
+        const j = Math.floor(this.rng() * (i + 1));
+        [this.quizBag[i], this.quizBag[j]] = [this.quizBag[j], this.quizBag[i]];
       }
-      if (coins >= 30) {
-        return `Cảm ơn siêu VIP ${user} đã khuấy đảo không khí đêm giao thừa bằng ${cleanGift} ${coins} Xu! Dân làng ơi giữ chặt tay chèo kẻo bay nồi!`;
+    }
+    const item = QUIZ[this.quizBag.pop()];
+    const opts = item.o.map((text, i) => ({ text, right: i === 0 }));
+    for (let i = opts.length - 1; i > 0; i--) {
+      const j = Math.floor(this.rng() * (i + 1));
+      [opts[i], opts[j]] = [opts[j], opts[i]];
+    }
+    this.quiz = {
+      q: item.q, fact: item.f, phase: 'open', t: 25, dur: 25, answers: new Map(), counts: { A: 0, B: 0, C: 0 }, fastest: null,
+      options: opts.map((o, i) => ({ k: 'ABC'[i], ...o }))
+    };
+    this.emit('quiz', { phase: 'open', quiz: this.quiz });
+    this.say('quizOpen', { q: item.q }, { priority: true });
+    this.cue('quizOpen', {}, 'hot');
+    return true;
+  }
+
+  answerQuiz(v, key) {
+    const z = this.quiz;
+    if (!z || z.phase !== 'open' || z.answers.has(v.id)) return;
+    z.answers.set(v.id, key);
+    z.counts[key] += 1;
+    if (!z.fastest && z.options.find((o) => o.k === key)?.right) z.fastest = v;
+    this.emit('answer', { viewer: v, key });
+  }
+
+  closeQuiz() {
+    const z = this.quiz;
+    const right = z.options.find((o) => o.right);
+    z.phase = 'reveal';
+    z.t = 6;
+    let ok = 0;
+    for (const [id, key] of z.answers) {
+      if (key !== right.k) continue;
+      ok++;
+      const v = this.viewers.get(id);
+      if (!v) continue;
+      this.addXp(v, 25);
+      this.addTeam(v.team, 50);
+      v.boost = Math.max(v.boost, 12);
+    }
+    z.right = right.k;
+    z.ok = ok;
+    if (z.fastest) z.fastest.crownT = 60;
+    if (ok > 0) {
+      this.fire = Math.min(100, this.fire + 25);
+      if (ok * 2 >= z.answers.size) this.addCook(3);
+    }
+    this.emit('quiz', { phase: 'reveal', quiz: z });
+    this.say('quizReveal', { a: right.text, f: z.fact }, { priority: true });
+    if (z.fastest) this.say('quizCrown', { n: z.fastest.name });
+    this.cue('quizReveal', {}, 'info');
+  }
+
+  // ---------------------------------------------------------------- rounds
+
+  startRound(first = false) {
+    this.phase = 'cooking';
+    this.phaseT = 0;
+    this.roundNo += 1;
+    this.maxHp = this.settings.potMaxHp;
+    this.hp = this.maxHp;
+    this.cook = 0;
+    this.act = 0;
+    this.fire = 42;
+    this.likeRate = 0;
+    this.enemies = [];
+    this.shots = [];
+    this.summons = [];
+    this.dragonQueue = [];
+    this.fortunes = [];
+    this.fortuneT = 0;
+    this.beats = BEATS.map((b) => ({ ...b, done: false }));
+    this.quiz = null;
+    this.gate = false;
+    this.spawnT = 5;
+    this.sparkT = 1;
+    this.shieldT = 0;
+    this.frozenT = 0;
+    this.blackoutT = 0;
+    this.burstT = 0;
+    this.cookBoostT = 0;
+    this.sosT = 0;
+    this.sosCd = 0;
+    this.sinceHit = 99;
+    this.cookDropFlash = 0;
+    this.countN = 0;
+    this.guards = 0;
+    this.textBudget = 8;
+    this.roundKills = this.kills;
+    this.teams = { guard: 0, chaos: 0 };
+    this.thrones = { guard: null, chaos: null };
+    for (const v of this.viewers.values()) {
+      v.roundCoins = 0;
+      v.roundAtk = 0;
+      v.roundScore = 0;
+    }
+    this.emit('round', { first, no: this.roundNo });
+    this.emit('act', { index: 0, act: ACTS[0] });
+    this.say(ACTS[0].mc, {}, { priority: !first });
+  }
+
+  endRound(win) {
+    if (this.phase !== 'cooking') return;
+    this.phase = win ? 'victory' : 'defeat';
+    this.phaseT = win ? 16 : 13;
+    this.shots = [];
+    this.quiz = null;
+    this.emit('quiz', { phase: 'close' });
+    this.fortunes = [];
+    if (win) {
+      this.roundsWon += 1;
+      this.winStreak += 1;
+      this.threat = Math.min(BALANCE.threatMax, this.threat * BALANCE.threatUp);
+      this.cook = 100;
+      for (const e of this.living()) {
+        e.hp = 0;
+        e.deadT = 0.55;
+        this.emit('enemyDown', { type: e.type, boss: e.boss, x: e.x, z: e.z, by: null });
       }
-      return `Wow cảm ơn VIP ${user} vừa gửi ${cleanGift} ${coins} Xu tạo kịch tính cực gắt cho phòng live! Bà con thả tim tiếp củi chống đỡ ngay nào!`;
+      this.summons = this.summons.filter((s) => s.type === 'dragon');
+    } else {
+      this.roundsLost += 1;
+      this.winStreak = 0;
+      this.threat = Math.max(BALANCE.threatMin, this.threat * BALANCE.threatDown);
+      this.summons = [];
+      this.fire = 0;
     }
-    if (coins >= 99) {
-      return `Vinh danh đại gia hoàng kim ${user}! Xin cảm ơn tấm lòng cực khủng với ${cleanGift} ${coins} Xu! Chúc ${user} năm mới đại phát tài, tiền vào như nước!`;
-    }
-    if (coins >= 30) {
-      return `Quá đẳng cấp luôn! Cảm ơn siêu VIP ${user} vừa tặng ${cleanGift} ${coins} Xu cứu nguy cho bếp bánh chưng! Cả phòng thả tim tri ân ${user} đi ạ!`;
-    }
-    return `Xin nhiệt liệt cảm ơn VIP ${user} vừa gửi tặng ${cleanGift} ${coins} Xu! Chúc ${user} đêm ba mươi thật nhiều may mắn và lộc xuân rực rỡ!`;
+    this.writeJson(STATS_KEY, { roundsWon: this.roundsWon, roundsLost: this.roundsLost });
+    const side = win ? 'guard' : 'chaos';
+    const coin = win ? 'roundCoins' : 'roundAtk';
+    const top3 = [...this.viewers.values()].filter((v) => v[coin] > 0 || (v.team === side && v.roundScore > 0))
+      .sort((a, b) => b[coin] - a[coin] || b.roundScore - a.roundScore).slice(0, 3)
+      .map((v) => ({ id: v.id, name: v.name, avatarUrl: v.avatarUrl, coins: v[coin], score: v.roundScore, level: v.level }));
+    this.result = { win, side, top3, kills: this.kills - this.roundKills, streak: this.winStreak, fortune: this.pick(FORTUNES, 'end'), auto: this.settings.autoRestart !== false };
+    this.emit(win ? 'victory' : 'defeat', this.result);
+    this.say(win ? 'victory' : 'defeat', {}, { priority: true, mood: win ? 'excited' : 'sarcastic' });
+    this.cue(win ? 'victory' : 'defeat', {}, 'hot');
+    this.saveSession();
   }
 
-  triggerVipSpotlight({ user, avatarUrl = '', giftName = '', coins = 5, side = 'guard', defender = null, isMidnight = false }) {
-    const coinNum = Number(coins) || 0;
-    if (coinNum < 5 || !this.state.showSpotlight) return;
-
-    const targetDef = defender || this.addDefender(user, null, avatarUrl, true);
-    if (targetDef) {
-      targetDef.vipCrownTimer = Math.max(targetDef.vipCrownTimer || 0, coinNum >= 99 ? 24 : 15);
-      targetDef.boostTimer = Math.max(targetDef.boostTimer || 0, 10);
-      targetDef.recoil = 0.65;
-      targetDef.lastActiveAt = performance.now();
-    }
-
-    let tier = 'VIP TRI ÂN';
-    let duration = 3.2;
-    let targetZoom = 1.78;
-    let accent = side === 'chaos' ? '#fb7185' : '#34d399';
-    if (coinNum >= 99) {
-      tier = 'ĐẠI GIA HOÀNG KIM';
-      duration = 4.3;
-      targetZoom = 2.12;
-      accent = '#fde047';
-    } else if (coinNum >= 30) {
-      tier = 'SIÊU VIP TỎA SÁNG';
-      duration = 3.6;
-      targetZoom = 1.94;
-      accent = side === 'chaos' ? '#fb7185' : '#38bdf8';
-    }
-
-    const entry = {
-      name: user,
-      avatarUrl: avatarUrl || targetDef?.avatarUrl || '',
-      giftName: giftName || (coinNum >= 99 ? 'Siêu Quà VIP' : 'Quà VIP Tết'),
-      coins: coinNum,
-      side,
-      tier,
-      duration,
-      timer: duration,
-      targetZoom,
-      accent,
-      defenderRef: targetDef,
-      isMidnight
-    };
-
-    const s = this.state;
-    if (!s.vipSpotlight) {
-      this.activateVipSpotlight(entry);
-    } else if (entry.coins > s.vipSpotlight.coins) {
-      s.vipQueue.unshift(s.vipSpotlight);
-      if (s.vipQueue.length > 3) s.vipQueue.length = 3;
-      this.activateVipSpotlight(entry);
-    } else if (s.vipQueue.length < 3) {
-      s.vipQueue.push(entry);
-    }
-  }
-
-  activateVipSpotlight(entry) {
-    this.state.vipSpotlight = entry;
-    this.soundFx?.playChime();
-    const pot = this.getPotPos();
-    const pos = entry.defenderRef ? this.getDefenderPos(pot, entry.defenderRef, 0) : { x: pot.x, y: pot.y - 30 };
-    this.spawnFireBurst(pos.x, pos.y - 8, entry.coins >= 30 ? 20 : 12);
-    if (entry.coins >= 30) {
-      this.launchRealisticFirework(LOGICAL_W * (0.25 + Math.random() * 0.5), LOGICAL_H * 0.22);
-    }
-  }
-
-  getDefenderPos(pot, defender, idx = 0) {
-    const slot = DEFENDER_SLOTS[(defender.slotIndex ?? idx) % DEFENDER_SLOTS.length];
-    return {
-      x: Math.max(24, Math.min(LOGICAL_W - 24, pot.x + slot.ox)),
-      y: pot.y + slot.oy + Math.sin(defender.phase) * 1.3,
-      scale: slot.scale || 1
-    };
-  }
+  resetGame() { this.startRound(false); }
 
   resetRoundStats() {
-    this.state.roundsWon = 0;
-    this.state.roundsLost = 0;
-    saveRoundStats(0, 0);
-    this.emitHud();
+    this.roundsWon = 0;
+    this.roundsLost = 0;
+    this.winStreak = 0;
+    this.threat = 1;
+    this.writeJson(STATS_KEY, { roundsWon: 0, roundsLost: 0 });
   }
 
-  setAutoLive(enabled) {
-    const next = Boolean(enabled);
-    this.state.autoLive = next;
-    if (!next) {
-      this.state.defenders = this.state.defenders.filter((d) => d.isReal);
-      this.emitHud();
-    } else if (this.state.defenders.length === 0) {
-      const maxCap = this.state.maxDefenders || 50;
-      const initialCount = Math.min(maxCap, 12);
-      for (let i = 0; i < initialCount; i++) {
-        const name = MOCK_USERS[i % MOCK_USERS.length];
-        this.addDefender(name, i, '', false);
-      }
-      this.emitHud();
+  /** New broadcast: forget coins, levels and the decorated yard. */
+  resetSession() {
+    this.viewers.clear();
+    this.slots.fill(null);
+    this.combos.clear();
+    this.totalCoins = 0;
+    this.likes = 0;
+    this.yardLevel = 0;
+    this.goal = { value: 0, target: this.settings.likeGoal, n: 0, idle: 0 };
+    this.chain = { n: 0, t: 0, last: '' };
+    this.writeJson(SESSION_KEY, null);
+    this.emit('yard', { level: 0, name: '' });
+    this.startRound(false);
+  }
+
+  applySettings(next) {
+    const s = this.settings;
+    const oldMax = this.maxHp;
+    const oldGoal = s.likeGoal;
+    Object.assign(s, Object.fromEntries(Object.entries(next).filter(([, v]) => v !== undefined)));
+    if (s.potMaxHp !== oldMax) {
+      this.hp = Math.max(1, (this.hp / oldMax) * s.potMaxHp);
+      this.maxHp = s.potMaxHp;
     }
+    if (s.likeGoal !== oldGoal) this.goal = { value: 0, target: s.likeGoal, n: this.goal.n, idle: 0 };
+    let used = 0;
+    for (const id of [...this.slots]) {
+      if (!id) continue;
+      used++;
+      if (used > s.maxDefenders) this.unseat(this.viewers.get(id));
+    }
+    if (!s.autoLive) this.removeBots();
   }
 
-  setTransparentBg(enabled) {
-    this.state.transparentBg = Boolean(enabled);
+  removeBots() {
+    for (const v of [...this.viewers.values()]) {
+      if (!v.bot) continue;
+      this.unseat(v);
+      this.viewers.delete(v.id);
+      for (const side of ['guard', 'chaos']) if (this.thrones[side]?.id === v.id) this.thrones[side] = this.topThrone(side, v.id);
+    }
   }
 
   setStreamMetrics({ viewerCount, totalLikes } = {}) {
-    if (Number.isFinite(viewerCount) && viewerCount >= 0) {
-      this.state.viewers = viewerCount;
-    }
-    if (Number.isFinite(totalLikes) && totalLikes >= 0) {
-      this.state.likes = Math.max(this.state.likes, totalLikes);
-    }
-    this.emitHud();
+    if (Number.isFinite(viewerCount)) this.roomViewers = viewerCount;
+    if (Number.isFinite(totalLikes)) this.totalLikesRoom = totalLikes;
   }
 
-  resetGame() {
-    const s = this.state;
-    s.running = true;
-    s.timeLeft = s.roundDuration || GAME_DURATION;
-    s.cookProgress = 0;
-    s.cookDropFlash = 0;
-    s.potHp = s.potMaxHp;
-    s.potShieldTimer = 0;
-    s.fireBoostTimer = 0;
-    s.freezeTimer = 0;
-    s.screenShake = 0;
-    s.skyFlash = 0;
-    s.midnightOverlay = 0;
-    s.vipName = '';
-    s.vipAvatarUrl = '';
-    s.vipTimer = 0;
-    s.camZoom = 1;
-    s.camX = LOGICAL_W * 0.5;
-    s.camY = LOGICAL_H * 0.5;
-    s.vipSpotlight = null;
-    s.vipQueue = [];
-    s.kills = 0;
-    s.bossSpawnedAt30 = false;
-    s.roundSideDonors = { guard: {}, attack: {} };
+  // ---------------------------------------------------------------- simulation step
 
-    s.enemies = [];
-    s.projectiles = [];
-    s.chatBubbles = [];
-    s.particles = [];
-    s.paperScraps = [];
-    s.lions = [];
-    s.carps = [];
-    s.envelopes = [];
-    s.fireworkRockets = [];
-    s.floatingLabels = [];
+  update(rawDt) {
+    const dt = clamp(rawDt, 0, 0.1);
+    this.t += dt;
+    this.guards = this.crowd().guards;
+    this.textBudget = Math.min(8, this.textBudget + dt * 9);
+    for (const k of ['shieldT', 'frozenT', 'blackoutT', 'burstT', 'cookBoostT', 'sosCd', 'cookDropFlash']) this[k] = Math.max(0, this[k] - dt);
+    this.likeRate *= Math.exp(-dt / 5);
+    this.sinceHit += dt;
+    if (this.chain.t > 0) this.chain.t -= dt;
+    this.goal.idle += dt;
+    if (this.goal.idle > 100 && this.goal.target > this.settings.likeGoal) {
+      this.goal.target = Math.max(this.settings.likeGoal, Math.round((this.goal.target * 0.75) / 10) * 10);
+      this.goal.idle = 40;
+      if (this.goal.value >= this.goal.target) this.reachGoal();
+    }
 
-    this.initDefenders();
-    this.aiVoice?.enqueue(
-      'Mẻ bánh chưng mới vừa bắc lên bếp củi rồi bà con ơi! Mọi người thả tim giữ lửa cùng nhau đón Giao Thừa nào!',
-      'excited',
-      true
-    );
-    this.emitHud();
-  }
+    if (this.phase === 'cooking') this.stepCooking(dt);
+    else {
+      this.phaseT -= dt;
+      this.fire = Math.max(this.phase === 'victory' ? 55 : 0, this.fire - dt * 20);
+      for (const e of this.enemies) e.age += dt;
+      if (this.phaseT <= 0 && this.settings.autoRestart !== false) this.startRound(false);
+    }
+    this.stepSummons(dt);
+    this.stepShots(dt);
+    this.stepViewers(dt);
+    for (const e of this.enemies) {
+      if (e.hitT > 0) e.hitT -= dt;
+      if (e.atkT > 0) e.atkT -= dt;
+      if (e.deadT > 0) {
+        e.deadT -= dt;
+        if (e.deadT <= 0) e.gone = true;
+      }
+    }
+    if (this.enemies.some((e) => e.gone)) this.enemies = this.enemies.filter((e) => !e.gone);
 
-  recordDonor(name, coins, avatarUrl = '', side = 'guard') {
-    if (coins <= 0) return;
-    this.state.totalCoins += coins;
-    const prev = this.state.donors[name] || { coins: 0, avatarUrl: '' };
-    this.state.donors[name] = {
-      coins: prev.coins + coins,
-      avatarUrl: avatarUrl || prev.avatarUrl
-    };
-    if (side === 'guard' || side === 'attack') {
-      const bucket = this.state.roundSideDonors[side];
-      const prevSide = bucket[name] || { coins: 0, likes: 0, avatarUrl: '' };
-      bucket[name] = {
-        coins: prevSide.coins + coins,
-        likes: prevSide.likes,
-        avatarUrl: avatarUrl || prevSide.avatarUrl
-      };
+    this.stepFortunes(dt);
+    if (this.settings.autoLive) this.stepBots(dt);
+    else {
+      this.quietT += dt;
+      if (this.quietT > 50) {
+        this.quietT = 0;
+        this.cue('quiet');
+      }
+    }
+    this.saveT -= dt;
+    if (this.saveT <= 0) {
+      this.saveT = 10;
+      this.saveSession();
     }
   }
 
-  recordLikeContribution(name, likeCount = 1, avatarUrl = '') {
-    const add = Math.max(1, Number(likeCount) || 1);
-    const bucket = this.state.roundSideDonors.guard;
-    const prevSide = bucket[name] || { coins: 0, likes: 0, avatarUrl: '' };
-    bucket[name] = {
-      coins: prevSide.coins,
-      likes: prevSide.likes + add,
-      avatarUrl: avatarUrl || prevSide.avatarUrl
-    };
-  }
+  stepCooking(dt) {
+    this.fire = Math.max(0, this.fire - ((this.fire - 26) * 0.055 + 0.7) * dt);
+    if (this.burstT > 0) this.fire = 100;
 
-  getTopSideDonors(side, limit = 3) {
-    const bucket = this.state.roundSideDonors?.[side] || {};
-    return Object.entries(bucket)
-      .map(([name, v]) => ({
-        name,
-        coins: Number(v?.coins || 0),
-        likes: Number(v?.likes || 0),
-        avatarUrl: v?.avatarUrl || ''
-      }))
-      .filter((d) => d.coins > 0 || d.likes > 0)
-      .sort((a, b) => b.coins - a.coins || b.likes - a.likes || a.name.localeCompare(b.name))
-      .slice(0, limit);
-  }
+    // SOS window: either the room saves the pot or the moment passes.
+    if (this.sosT > 0) {
+      this.sosT -= dt;
+      if (this.hp > this.maxHp * BALANCE.sosSaved) {
+        this.sosT = 0;
+        this.emit('sos', { state: 'saved' });
+        this.say('saved', {}, { priority: true });
+        this.cue('saved', {}, 'gift');
+      } else if (this.sosT <= 0) this.emit('sos', { state: 'over' });
+    }
+    if (this.sinceHit > 4) this.heal(this.maxHp * BALANCE.regen * dt, false);
 
-  getTopDonorText() {
-    const top = this.getTopDonors(1)[0];
-    return top ? `${top.name} (${top.coins} Xu)` : 'Chưa có';
-  }
+    const tug = this.tug();
+    let speed = 0.66 + (this.fire / 100) * 0.8;
+    speed *= 0.9 + 0.2 * tug;
+    if (this.burstT > 0) speed *= 1.9;
+    if (this.cookBoostT > 0) speed *= 1.6;
+    if (this.blackoutT > 0) speed *= 0.4;
+    const before = this.cook;
+    this.addCook((100 / this.settings.roundDuration) * speed * dt);
+    if (this.cook >= 90 && before < 90 && this.nianAlive()) this.text(0, 3.4, 0, 'Hạ Quái Niên để đón Giao Thừa!', 'warn');
 
-  getTopDonors(limit = 5) {
-    return Object.entries(this.state.donors)
-      .map(([name, v]) => ({
-        name,
-        coins: Number(v?.coins || 0),
-        avatarUrl: v?.avatarUrl || ''
-      }))
-      .filter((d) => d.coins > 0)
-      .sort((a, b) => b.coins - a.coins || a.name.localeCompare(b.name))
-      .slice(0, limit);
-  }
-
-  getTelemetry() {
-    const s = this.state;
-    const topDonors = this.getTopDonors(5);
-    return {
-      running: s.running,
-      autoLive: s.autoLive,
-      transparentBg: s.transparentBg,
-      timeLeft: s.timeLeft,
-      cookProgress: s.cookProgress,
-      cookDropFlash: s.cookDropFlash,
-      potHp: s.potHp,
-      potMaxHp: s.potMaxHp,
-      potShieldTimer: s.potShieldTimer,
-      freezeTimer: s.freezeTimer,
-      likes: s.likes,
-      viewers: s.viewers,
-      totalCoins: s.totalCoins,
-      kills: s.kills,
-      roundsWon: s.roundsWon,
-      roundsLost: s.roundsLost,
-      defendersCount: s.defenders.length,
-      topDonor: topDonors[0] ? `${topDonors[0].name} (${topDonors[0].coins} Xu)` : 'Chưa có',
-      topDonors
-    };
-  }
-
-  emitHud() {
-    this.onHudUpdate?.(this.getTelemetry());
-  }
-
-  triggerAction(action, { user = 'Minh Quân 2077', avatarUrl = '', coins = null, giftName = '', likeCount = 0, source = 'manual' } = {}) {
-    const s = this.state;
-    if (!s.running) return;
-    if (avatarUrl) loadAvatar(avatarUrl);
-
-    const pot = this.getPotPos();
-    const isSilentAuto = source === 'auto';
-
-    const isRealViewer = source === 'tiktok' || source === 'tiktok-chat' || source === 'director';
-
-    switch (action) {
-      case 'like': {
-        const addLikes = likeCount > 0 ? likeCount : Math.floor(6 + Math.random() * 14);
-        s.likes += addLikes;
-        this.recordLikeContribution(user, addLikes, avatarUrl);
-        s.fireBoostTimer = Math.min(s.fireBoostTimer + 2.5, 8);
-        s.cookProgress = Math.min(100, s.cookProgress + 0.8);
-        this.addDefender(user, null, avatarUrl, isRealViewer);
-        this.spawnTikTokHeart();
-        this.spawnEmbers(pot.x, pot.y + 34, 8);
-        this.spawnFloatingLabel(pot.x + (Math.random() - 0.5) * 45, pot.y - 42, '+Tiếp Củi Hồng', '#fde68a', 11);
-        this.fireDefensiveSparks(3);
-        this.soundFx?.playSpark();
-        break;
+    const act = Math.max(this.act, actIndex(this.cook));
+    if (act !== this.act) {
+      this.act = act;
+      this.emit('act', { index: act, act: ACTS[act] });
+      this.say(ACTS[act].mc, {}, { priority: true });
+      this.cue('act');
+    }
+    if (!this.quiz) {
+      const beat = this.beats.find((b) => !b.done && this.cook >= b.at);
+      if (beat) {
+        beat.done = true;
+        this.playBeat(beat.k);
       }
-
-      case 'firecracker': {
-        const coinVal = Number.isFinite(Number(coins)) && Number(coins) > 0 ? Number(coins) : 1;
-        this.recordDonor(user, coinVal, avatarUrl, 'guard');
-        const shooter = this.addDefender(user, null, avatarUrl, isRealViewer);
-        const shooterPos = shooter ? this.getDefenderPos(pot, shooter, 0) : { x: pot.x, y: pot.y - 16 };
-        if (shooter) shooter.recoil = 0.45;
-        s.screenShake = Math.max(s.screenShake, 3.5);
-        for (let i = 0; i < 9; i++) {
-          setTimeout(() => {
-            if (!s.running) return;
-            const origin = shooter ? this.getDefenderPos(pot, shooter, 0) : shooterPos;
-            const sx = origin.x + (Math.random() - 0.5) * 14;
-            const sy = origin.y - 8;
-            const target = s.enemies[Math.floor(Math.random() * s.enemies.length)];
-            const tx = target ? target.x : LOGICAL_W * 0.2 + Math.random() * LOGICAL_W * 0.6;
-            const ty = target ? target.y : LOGICAL_H * 0.34 + Math.random() * LOGICAL_H * 0.22;
-            const ang = Math.atan2(ty - sy, tx - sx);
-            s.projectiles.push({
-              x: sx,
-              y: sy,
-              vx: Math.cos(ang) * 430,
-              vy: Math.sin(ang) * 430,
-              type: 'firecracker',
-              dmg: 38,
-              radius: 5
-            });
-            this.soundFx?.playFirecracker();
-          }, i * 55);
+    } else {
+      this.quiz.t -= dt;
+      if (this.quiz.t <= 0) {
+        if (this.quiz.phase === 'open') this.closeQuiz();
+        else {
+          this.quiz = null;
+          this.emit('quiz', { phase: 'close' });
         }
-        const label = giftName || 'Tràng Pháo Đỏ';
-        this.onGiftToast?.({ user, avatarUrl, giftName: label, subText: 'Nổ liên hoàn', accent: 'rose' });
-        if (coinVal >= 5) {
-          this.triggerVipSpotlight({ user, avatarUrl, giftName: label, coins: coinVal, side: 'guard', defender: shooter });
-          this.aiVoice?.enqueue(this.buildVipThankYouLine({ user, giftName: label, coins: coinVal, side: 'guard' }), 'celebrate', true);
-        } else if (!isSilentAuto) {
-          this.aiVoice?.enqueue(`Cảm ơn ${user} vừa đốt tràng pháo đỏ cực giòn giã! Đẩy lùi hết đám deadline đi nào!`, 'excited', false);
-        }
-        break;
-      }
-
-      case 'lion': {
-        const coinVal = Number.isFinite(Number(coins)) && Number(coins) > 0 ? Number(coins) : 10;
-        this.recordDonor(user, coinVal, avatarUrl, 'guard');
-        const lionDef = this.addDefender(user, null, avatarUrl, isRealViewer);
-        s.screenShake = Math.max(s.screenShake, 8);
-        this.soundFx?.playLionDrum();
-        s.lions.push({
-          x: Math.random() > 0.5 ? -35 : LOGICAL_W + 35,
-          y: LOGICAL_H * 0.58,
-          life: 5.0,
-          angle: 0,
-          owner: user,
-          avatarUrl,
-          trail: []
-        });
-        const label = giftName || 'Múa Lân Sư Rồng';
-        this.onGiftToast?.({ user, avatarUrl, giftName: label, subText: 'Quét sạch sân', accent: 'amber' });
-        this.triggerVipSpotlight({ user, avatarUrl, giftName: label, coins: coinVal, side: 'guard', defender: lionDef });
-        this.aiVoice?.enqueue(
-          `${this.buildVipThankYouLine({ user, giftName: label, coins: coinVal, side: 'guard' })} Đoàn Múa Lân Sư Rồng đã xung trận quét sạch đám phá bếp!`,
-          'celebrate',
-          true
-        );
-        break;
-      }
-
-      case 'carp': {
-        const coinVal = Number.isFinite(Number(coins)) && Number(coins) > 0 ? Number(coins) : 99;
-        this.recordDonor(user, coinVal, avatarUrl, 'guard');
-        const carpDef = this.addDefender(user, null, avatarUrl, isRealViewer);
-        s.screenShake = Math.max(s.screenShake, 10);
-        this.soundFx?.playChime();
-        s.carps.push({
-          x: -60,
-          y: LOGICAL_H * 0.44,
-          vx: 235,
-          vy: -42,
-          owner: user,
-          avatarUrl,
-          dropTimer: 0.14,
-          wave: 0
-        });
-        s.potShieldTimer = Math.max(s.potShieldTimer, 9);
-        const label = giftName || 'Cá Chép Phản Lực';
-        this.onGiftToast?.({ user, avatarUrl, giftName: label, subText: 'Hồi máu & Khiên', accent: 'sky' });
-        this.triggerVipSpotlight({ user, avatarUrl, giftName: label, coins: coinVal, side: 'guard', defender: carpDef });
-        this.aiVoice?.enqueue(
-          `${this.buildVipThankYouLine({ user, giftName: label, coins: coinVal, side: 'guard' })} Cá Chép Vượt Vũ Môn đang thả mưa lì xì hồi máu cho nồi bánh chưng!`,
-          'celebrate',
-          true
-        );
-        break;
-      }
-
-      case 'fireworks': {
-        const coinVal = Number.isFinite(Number(coins)) && Number(coins) > 0 ? Number(coins) : 500;
-        this.recordDonor(user, coinVal, avatarUrl, 'guard');
-        const fwDef = this.addDefender(user, null, avatarUrl, isRealViewer);
-        s.screenShake = 14;
-        s.midnightOverlay = 0.72;
-        s.vipName = user;
-        s.vipAvatarUrl = avatarUrl;
-        s.vipTimer = 4.2;
-        s.potHp = Math.min(s.potMaxHp, s.potHp + Math.round(s.potMaxHp * 0.35));
-        s.cookProgress = Math.min(100, s.cookProgress + 12);
-        s.freezeTimer = 0;
-
-        for (let i = 0; i < 9; i++) {
-          setTimeout(() => {
-            this.launchRealisticFirework(LOGICAL_W * (0.16 + Math.random() * 0.68), LOGICAL_H * (0.15 + Math.random() * 0.32));
-          }, i * 260);
-        }
-
-        s.enemies.forEach((e) => {
-          this.spawnFireBurst(e.x, e.y, 16);
-          s.kills++;
-        });
-        s.enemies = [];
-        s.chatBubbles = [];
-
-        const label = giftName || 'Pháo Hoa Giao Thừa';
-        this.onGiftToast?.({ user, avatarUrl, giftName: label, subText: `VIP ${coinVal} Xu`, accent: 'amber' });
-        this.triggerVipSpotlight({ user, avatarUrl, giftName: label, coins: coinVal, side: 'guard', defender: fwDef, isMidnight: true });
-        this.aiVoice?.enqueue(
-          `Chúc mừng năm mới! ${this.buildVipThankYouLine({ user, giftName: label, coins: coinVal, side: 'guard' })} Đại Pháo Hoa Giao Thừa đã quét sạch toàn bộ quái phá Tết!`,
-          'celebrate',
-          true
-        );
-        break;
-      }
-
-      case 'auntie': {
-        const coinVal = Number.isFinite(Number(coins)) && Number(coins) > 0 ? Number(coins) : 15;
-        this.recordDonor(user, coinVal, avatarUrl, 'attack');
-        const auntieDef = this.addDefender(user, null, avatarUrl, isRealViewer);
-        this.soundFx?.playBossAlert();
-        s.screenShake = Math.max(s.screenShake, 6);
-        this.spawnBoss('auntie', user, avatarUrl);
-        const label = giftName || 'Cô Hàng Xóm';
-        this.onGiftToast?.({ user, avatarUrl, giftName: label, subText: 'Hỏi chuyện lương & cưới', accent: 'rose' });
-        this.triggerVipSpotlight({ user, avatarUrl, giftName: label, coins: coinVal, side: 'chaos', defender: auntieDef });
-        this.aiVoice?.enqueue(
-          `${this.buildVipThankYouLine({ user, giftName: label, coins: coinVal, side: 'chaos' })} Cô Hàng Xóm đã sang hỏi chuyện lương thưởng rồi, đốt pháo cản ngay!`,
-          'sarcastic',
-          true
-        );
-        break;
-      }
-
-      case 'boss_kpi': {
-        const coinVal = Number.isFinite(Number(coins)) && Number(coins) > 0 ? Number(coins) : 30;
-        this.recordDonor(user, coinVal, avatarUrl, 'attack');
-        const kpiDef = this.addDefender(user, null, avatarUrl, isRealViewer);
-        this.soundFx?.playBossAlert();
-        s.screenShake = Math.max(s.screenShake, 9);
-        s.freezeTimer = 5.5;
-        this.spawnBoss('kpi', user, avatarUrl);
-        const label = giftName || 'Sếp Giao KPI';
-        this.onGiftToast?.({ user, avatarUrl, giftName: label, subText: 'Đóng băng 5.5 giây', accent: 'sky' });
-        this.triggerVipSpotlight({ user, avatarUrl, giftName: label, coins: coinVal, side: 'chaos', defender: kpiDef });
-        this.aiVoice?.enqueue(
-          `${this.buildVipThankYouLine({ user, giftName: label, coins: coinVal, side: 'chaos' })} Đêm ba mươi còn gọi Sếp Tổng đóng băng hết dân làng giữ bếp rồi!`,
-          'dramatic',
-          true
-        );
-        break;
-      }
-
-      case 'mecha_nian': {
-        const coinVal = Number.isFinite(Number(coins)) ? Number(coins) : 99;
-        this.recordDonor(user, coinVal, avatarUrl, 'attack');
-        const nianDef = coinVal > 0 ? this.addDefender(user, null, avatarUrl, isRealViewer) : null;
-        this.soundFx?.playBossAlert();
-        s.screenShake = 12;
-        this.spawnBoss('mecha_nian', user, avatarUrl);
-        const escorts = [
-          { kind: 'traffic', name: 'Hộ Tống Kẹt Xe', hp: 78, speed: 62, dmg: 36, radius: 17, dx: -95 },
-          { kind: 'bill', name: 'Hộ Tống Hóa Đơn', hp: 88, speed: 54, dmg: 44, radius: 17, dx: 95 }
-        ];
-        for (const esc of escorts) {
-          this.state.enemies.push({
-            kind: esc.kind,
-            name: esc.name,
-            summonerName: user,
-            avatarUrl: '',
-            x: Math.max(36, Math.min(LOGICAL_W - 36, LOGICAL_W * 0.5 + esc.dx)),
-            y: LOGICAL_H * 0.42,
-            hp: esc.hp,
-            maxHp: esc.hp,
-            speed: esc.speed,
-            dmg: esc.dmg,
-            radius: esc.radius,
-            shootTimer: 99,
-            hitFlash: 0,
-            wobble: Math.random() * Math.PI * 2
-          });
-        }
-        const label = giftName || 'Quái Niên Thép';
-        this.onGiftToast?.({ user, avatarUrl, giftName: label, subText: 'Siêu Boss + Hộ Tống', accent: 'rose' });
-        if (coinVal >= 5) {
-          this.triggerVipSpotlight({ user, avatarUrl, giftName: label, coins: coinVal, side: 'chaos', defender: nianDef });
-          this.aiVoice?.enqueue(
-            `${this.buildVipThankYouLine({ user, giftName: label, coins: coinVal, side: 'chaos' })} Quái Thú Niên Cơ Khí đang lao thẳng vào nồi bánh chưng!`,
-            'dramatic',
-            true
-          );
-        } else {
-          this.aiVoice?.enqueue(`Cảnh báo khẩn cấp! Quái Thú Niên Cơ Khí của ${user} đang lao thẳng vào nồi bánh chưng! Cần Múa Lân hoặc Pháo Hoa giải cứu gấp!`, 'dramatic', true);
-        }
-        break;
-      }
-
-      case 'traffic_rush': {
-        const coinVal = Number.isFinite(Number(coins)) && Number(coins) > 0 ? Number(coins) : 1;
-        this.recordDonor(user, coinVal, avatarUrl, 'attack');
-        const rushDef = this.addDefender(user, null, avatarUrl, isRealViewer);
-        this.soundFx?.playBossAlert();
-        s.screenShake = Math.max(s.screenShake, 4.5);
-        const rushTypes = [
-          { kind: 'traffic', name: 'Kẹt Xe 29 Tết', hp: 78, speed: 68, dmg: 38, radius: 17, dx: -104 },
-          { kind: 'deadline', name: 'Hồ Sơ Deadline', hp: 62, speed: 82, dmg: 32, radius: 16, dx: -36 },
-          { kind: 'bill', name: 'Hóa Đơn Cuối Năm', hp: 88, speed: 62, dmg: 46, radius: 17, dx: 36 },
-          { kind: 'traffic', name: 'Kẹt Xe 29 Tết', hp: 78, speed: 70, dmg: 38, radius: 17, dx: 104 }
-        ];
-        for (const rt of rushTypes) {
-          this.state.enemies.push({
-            kind: rt.kind,
-            name: rt.name,
-            summonerName: user,
-            avatarUrl: rt.dx === -104 ? avatarUrl : '',
-            x: Math.max(32, Math.min(LOGICAL_W - 32, LOGICAL_W * 0.5 + rt.dx + (Math.random() - 0.5) * 16)),
-            y: LOGICAL_H * 0.42,
-            hp: rt.hp,
-            maxHp: rt.hp,
-            speed: rt.speed,
-            dmg: rt.dmg,
-            radius: rt.radius,
-            shootTimer: 99,
-            hitFlash: 0,
-            wobble: Math.random() * Math.PI * 2
-          });
-        }
-        const label = giftName || 'Bão Kẹt Xe';
-        this.onGiftToast?.({ user, avatarUrl, giftName: label, subText: 'Gọi 4 quái tốc chiến', accent: 'rose' });
-        if (coinVal >= 5) {
-          this.triggerVipSpotlight({ user, avatarUrl, giftName: label, coins: coinVal, side: 'chaos', defender: rushDef });
-          this.aiVoice?.enqueue(this.buildVipThankYouLine({ user, giftName: label, coins: coinVal, side: 'chaos' }), 'celebrate', true);
-        } else if (!isSilentAuto) {
-          this.aiVoice?.enqueue(`Bớ người ta! ${user} vừa thả Bão Kẹt Xe 29 Tết lao thẳng vào nồi bánh chưng!`, 'sarcastic', true);
-        }
-        break;
       }
     }
+    if (this.cook >= 90) {
+      const n = Math.ceil(100 - this.cook);
+      if (n !== this.countN && n >= 1 && n <= 10 && !this.nianAlive()) {
+        this.countN = n;
+        this.emit('countdown', { n });
+      }
+    }
+    if (this.cook >= 100) {
+      this.endRound(true);
+      return;
+    }
 
-    this.emitHud();
-  }
+    // Waves: thicker with the act, the crowd and a room that favours chaos.
+    this.spawnT -= dt * (0.78 + 0.44 * (1 - tug)) * (1 + this.guards * BALANCE.crowdSpawn) * this.threat * (this.sosT > 0 ? 0.55 : 1);
+    if (this.spawnT <= 0) {
+      const w = ACT_WAVES[this.act];
+      this.spawn(this.pick(w.mix));
+      this.spawnT = w.every * this.rand(0.75, 1.25);
+    }
+    this.stepEnemies(dt);
+    if (this.phase !== 'cooking') return;
 
-  spawnTikTokHeart() {
-    const colors = ['#fe2c55', '#fbbf24', '#fb7185', '#f97316'];
-    this.state.floatingHearts.push({
-      x: LOGICAL_W - 26 + (Math.random() - 0.5) * 14,
-      y: LOGICAL_H - 56,
-      vy: -(55 + Math.random() * 45),
-      sway: Math.random() * Math.PI * 2,
-      size: 7 + Math.random() * 5,
-      color: colors[Math.floor(Math.random() * colors.length)],
-      life: 1.5,
-      maxLife: 1.5
-    });
-  }
-
-  spawnSmallEnemy() {
-    const types = [
-      { kind: 'traffic', name: 'Kẹt Xe 29 Tết', hp: 72, speed: 56, dmg: 34, radius: 17 },
-      { kind: 'deadline', name: 'Hồ Sơ Deadline', hp: 54, speed: 74, dmg: 28, radius: 16 },
-      { kind: 'bill', name: 'Hóa Đơn Cuối Năm', hp: 84, speed: 48, dmg: 42, radius: 17 }
-    ];
-    const t = types[Math.floor(Math.random() * types.length)];
-    this.state.enemies.push({
-      ...t,
-      x: 34 + Math.random() * (LOGICAL_W - 68),
-      y: LOGICAL_H * 0.42,
-      maxHp: t.hp,
-      shootTimer: 99,
-      hitFlash: 0,
-      wobble: Math.random() * Math.PI * 2,
-      avatarUrl: ''
-    });
-  }
-
-  spawnBoss(type, summonerName, avatarUrl = '') {
-    if (avatarUrl) loadAvatar(avatarUrl);
-    const x = LOGICAL_W * (0.28 + Math.random() * 0.44);
-    if (type === 'auntie') {
-      this.state.enemies.push({
-        kind: 'auntie',
-        name: `Cô Hàng Xóm (${summonerName})`,
-        summonerName,
-        avatarUrl,
-        x, y: LOGICAL_H * 0.42,
-        hp: 520, maxHp: 520,
-        speed: 31, dmg: 95, radius: 27,
-        shootTimer: 1.2, hitFlash: 0, wobble: 0
-      });
-    } else if (type === 'kpi') {
-      this.state.enemies.push({
-        kind: 'kpi',
-        name: `Sếp ${summonerName}`,
-        summonerName,
-        avatarUrl,
-        x, y: LOGICAL_H * 0.42,
-        hp: 720, maxHp: 720,
-        speed: 33, dmg: 135, radius: 28,
-        shootTimer: 1.4, hitFlash: 0, wobble: 0
-      });
-    } else if (type === 'mecha_nian') {
-      this.state.enemies.push({
-        kind: 'mecha_nian',
-        name: `Quái Niên (${summonerName})`,
-        summonerName,
-        avatarUrl,
-        x: LOGICAL_W * 0.5, y: LOGICAL_H * 0.42,
-        hp: 1450, maxHp: 1450,
-        speed: 25, dmg: 260, radius: 36,
-        shootTimer: 1.4, hitFlash: 0, wobble: 0
-      });
+    // The pot defends itself with sparks; a hotter fire spits harder.
+    this.sparkT -= dt;
+    if (this.sparkT <= 0) {
+      this.sparkN = (this.sparkN || 0) + 1;
+      // Every other spark goes for a boss, otherwise small fry would shield it forever.
+      const e = (this.sparkN % 2 === 0 && this.living().find((x) => x.boss)) || this.nearest(-10.8);
+      this.sparkT = e ? 0.7 : 0.3;
+      if (e) this.shoot({ kind: 'spark', from: [0, 2.1, -0.4], to: [e.x, 1, e.z], target: e.id, dur: 0.42, arc: 1.1, dmg: BALANCE.sparkDmg + this.fire * BALANCE.sparkFire });
     }
   }
 
-  fireDefensiveSparks(count) {
-    const pot = this.getPotPos();
-    for (let i = 0; i < count; i++) {
-      const target = this.findNearestEnemy(pot.x, pot.y);
-      let ang = -Math.PI / 2 + (Math.random() - 0.5) * 1.0;
-      if (target) ang = Math.atan2(target.y - (pot.y - 25), target.x - pot.x) + (Math.random() - 0.5) * 0.14;
-      this.state.projectiles.push({
-        x: pot.x + (Math.random() - 0.5) * 30,
-        y: pot.y - 25,
-        vx: Math.cos(ang) * 410,
-        vy: Math.sin(ang) * 410,
-        type: 'spark',
-        dmg: 15,
-        radius: 3.5
-      });
+  playBeat(k) {
+    if (k === 'quiz') this.openQuiz();
+    else if (k === 'fortune') {
+      if (!this.settings.fortuneEnabled) return;
+      this.emit('fortuneOpen');
+      this.say('fortuneOpen');
+      this.cue('fortune');
+    } else {
+      if (k === 'mecha_nian') this.gate = true;
+      if (!this.living().some((e) => e.type === k)) this.spawn(k, { hp: BALANCE.npcBossHp });
     }
   }
 
-  findNearestEnemy(x, y) {
+  nearest(minZ) {
     let best = null;
-    let bestD = Infinity;
-    for (const e of this.state.enemies) {
-      const d = Math.hypot(e.x - x, e.y - y);
-      if (d < bestD) { bestD = d; best = e; }
-    }
+    for (const e of this.enemies) if (!(e.deadT > 0) && e.wait <= 0 && e.z > minZ && (!best || e.z > best.z)) best = e;
     return best;
   }
 
-  spawnEmbers(x, y, count = 6) {
-    for (let i = 0; i < count; i++) {
-      this.state.embers.push({
-        x: x + (Math.random() - 0.5) * 44,
-        y: y + (Math.random() - 0.5) * 12,
-        vx: (Math.random() - 0.5) * 26,
-        vy: -(40 + Math.random() * 75),
-        life: 0.7 + Math.random() * 0.9,
-        maxLife: 1.6,
-        size: 1.2 + Math.random() * 2.2
-      });
-    }
-  }
-
-  spawnFireBurst(x, y, count = 14) {
-    for (let i = 0; i < count; i++) {
-      const ang = Math.random() * Math.PI * 2;
-      const spd = 35 + Math.random() * 125;
-      this.state.particles.push({
-        x, y,
-        vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd,
-        gravity: 70,
-        life: 0.35 + Math.random() * 0.45,
-        maxLife: 0.8,
-        size: 1.8 + Math.random() * 3,
-        color: Math.random() > 0.4 ? '#fbbf24' : '#f97316'
-      });
-    }
-  }
-
-  spawnRedPaperScraps(x, y, count = 8) {
-    for (let i = 0; i < count; i++) {
-      const ang = Math.random() * Math.PI * 2;
-      const spd = 20 + Math.random() * 65;
-      this.state.paperScraps.push({
-        x, y,
-        vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd - 20,
-        rot: Math.random() * Math.PI,
-        vrot: (Math.random() - 0.5) * 8,
-        life: 2.2 + Math.random() * 1.5,
-        maxLife: 3.7
-      });
-    }
-  }
-
-  spawnFloatingLabel(x, y, text, color = '#fef3c7', size = 11) {
-    this.state.floatingLabels.push({ x, y, text, color, size, vy: -32, life: 1.15, maxLife: 1.15 });
-  }
-
-  launchRealisticFirework(targetX, targetY) {
-    this.state.fireworkRockets.push({
-      x: LOGICAL_W * (0.25 + Math.random() * 0.5),
-      y: LOGICAL_H * 0.55,
-      tx: targetX,
-      ty: targetY,
-      progress: 0
-    });
-  }
-
-  explodeRealisticFirework(x, y) {
-    this.state.skyFlash = 0.28;
-    this.soundFx?.playFirework();
-    const palettes = [
-      ['#fef08a', '#f59e0b', '#fb923c'],
-      ['#fda4af', '#f43f5e', '#fde047'],
-      ['#bae6fd', '#38bdf8', '#ffffff']
-    ];
-    const pal = palettes[Math.floor(Math.random() * palettes.length)];
-    for (let i = 0; i < 54; i++) {
-      const ang = (i / 54) * Math.PI * 2 + (Math.random() - 0.5) * 0.1;
-      const spd = 45 + Math.random() * 135;
-      this.state.particles.push({
-        x, y,
-        vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd,
-        gravity: 95,
-        life: 0.9 + Math.random() * 0.7,
-        maxLife: 1.6,
-        size: 1.6 + Math.random() * 2.2,
-        color: pal[i % pal.length],
-        isSpark: true
-      });
-    }
-  }
-
-  runAutoLiveEvent() {
-    const user = MOCK_USERS[Math.floor(Math.random() * MOCK_USERS.length)];
-    this.state.viewers = Math.max(1900, this.state.viewers + Math.floor((Math.random() - 0.46) * 40));
-    const r = Math.random();
-    if (r < 0.26) this.triggerAction('like', { user, source: 'auto' });
-    else if (r < 0.42) this.triggerAction('firecracker', { user, source: 'auto' });
-    else if (r < 0.56) this.triggerAction('traffic_rush', { user, source: 'auto' });
-    else if (r < 0.65) {
-      this.onLiveChat?.({ user, avatarUrl: '', text: LIVE_COMMENTS[Math.floor(Math.random() * LIVE_COMMENTS.length)] });
-      this.spawnTikTokHeart();
-    } else if (r < 0.74) this.triggerAction('lion', { user, source: 'auto' });
-    else if (r < 0.84) this.triggerAction('auntie', { user, source: 'auto' });
-    else if (r < 0.92) this.triggerAction('boss_kpi', { user, source: 'auto' });
-    else if (r < 0.96) this.triggerAction('mecha_nian', { user, source: 'auto' });
-    else if (r < 0.988) this.triggerAction('carp', { user, source: 'auto' });
-    else this.triggerAction('fireworks', { user, source: 'auto' });
-  }
-
-  damageEnemy(enemy, dmg) {
-    enemy.hp -= dmg;
-    enemy.hitFlash = 0.09;
-    if (enemy.hp <= 0) {
-      this.state.kills++;
-      this.spawnFireBurst(enemy.x, enemy.y, enemy.kind.length > 8 ? 22 : 10);
-      const idx = this.state.enemies.indexOf(enemy);
-      if (idx !== -1) this.state.enemies.splice(idx, 1);
-      if (enemy.kind === 'auntie' || enemy.kind === 'kpi' || enemy.kind === 'mecha_nian') {
-        this.spawnFloatingLabel(enemy.x, enemy.y, 'ĐÃ ĐẨY LÙI BOSS!', '#fde047', 13);
-        this.soundFx?.playChime();
-      }
-    }
-  }
-
-  damagePot(dmg) {
-    const actual = this.state.potShieldTimer > 0 ? Math.floor(dmg * 0.2) : dmg;
-    this.state.potHp = Math.max(0, this.state.potHp - actual);
-    const prevCook = this.state.cookProgress;
-    const hpRatio = actual / Math.max(1000, this.state.potMaxHp || 10000);
-    const cookDrop = actual > 0 ? Math.min(8, Math.max(0.35, hpRatio * 140)) : 0;
-    this.state.cookProgress = Math.max(0, prevCook - cookDrop);
-    const actualCookDrop = prevCook - this.state.cookProgress;
-    if (actualCookDrop > 0.05) {
-      this.state.cookDropFlash = 0.55;
-    }
-    this.state.screenShake = Math.max(this.state.screenShake, 6);
-    const pot = this.getPotPos();
-    this.spawnFloatingLabel(pot.x + (Math.random() - 0.5) * 35, pot.y - 34, `-${actual}`, '#fca5a5', 12);
-    if (actualCookDrop >= 0.3) {
-      this.spawnFloatingLabel(
-        pot.x + (Math.random() - 0.5) * 32,
-        pot.y - 52,
-        `-${actualCookDrop.toFixed(1)}% chín`,
-        '#38bdf8',
-        11
-      );
-    }
-    if (this.state.potHp <= 0) this.endGame(false);
-  }
-
-  endGame(victory) {
-    this.state.running = false;
-    if (victory) {
-      this.state.roundsWon = (this.state.roundsWon || 0) + 1;
-    } else {
-      this.state.roundsLost = (this.state.roundsLost || 0) + 1;
-    }
-    saveRoundStats(this.state.roundsWon, this.state.roundsLost);
-
-    const fortune = FORTUNES[Math.floor(Math.random() * FORTUNES.length)];
-    const winningSide = victory ? 'guard' : 'attack';
-    const winningTop3 = this.getTopSideDonors(winningSide, 3);
-    const topNamesLine = winningTop3.length > 0
-      ? ` Vinh danh Top ${winningTop3.map((d, i) => `${i + 1} ${d.name}`).join(', ')} bên phe ${victory ? 'Thủ' : 'Tấn Công'}!`
-      : '';
-
-    if (victory) {
-      for (let i = 0; i < 6; i++) {
-        setTimeout(() => this.launchRealisticFirework(LOGICAL_W * (0.18 + Math.random() * 0.64), LOGICAL_H * (0.16 + Math.random() * 0.25)), i * 280);
-      }
-      this.aiVoice?.enqueue(
-        `Chúc mừng cả phòng Live! Nồi bánh chưng đã chín thơm lừng đúng khoảnh khắc Giao Thừa!${topNamesLine} Chúc bà con năm mới an khang thịnh vượng!`,
-        'celebrate',
-        true
-      );
-    } else {
-      this.aiVoice?.enqueue(
-        `Tiếc quá bà con ơi, nồi bánh chưng bị tắt lửa mất rồi!${topNamesLine} Mọi người chuẩn bị tinh thần nấu mẻ mới phục thù ngay nhé!`,
-        'dramatic',
-        true
-      );
-    }
-    this.emitHud();
-    this.onRoundEnd?.({
-      victory,
-      winningSide,
-      winningTop3,
-      fortune,
-      kills: this.state.kills,
-      totalCoins: this.state.totalCoins,
-      roundsWon: this.state.roundsWon,
-      roundsLost: this.state.roundsLost
-    });
-  }
-
-  update(dt) {
-    const s = this.state;
-    const pot = this.getPotPos();
-
-    for (const p of s.petals) {
-      p.y += p.speedY * dt;
-      p.sway += dt * 1.8;
-      p.x += Math.sin(p.sway) * 14 * dt;
-      if (p.y > LOGICAL_H + 8) { p.y = -8; p.x = Math.random() * LOGICAL_W; }
-    }
-
-    if (Math.random() < (s.fireBoostTimer > 0 ? 0.55 : 0.3)) {
-      s.steamClouds.push({
-        x: pot.x + (Math.random() - 0.5) * 32,
-        y: pot.y - 24,
-        vx: (Math.random() - 0.5) * 12,
-        vy: -(24 + Math.random() * 24),
-        r: 10 + Math.random() * 10,
-        life: 1.6 + Math.random() * 0.8,
-        maxLife: 2.4
-      });
-    }
-    for (let i = s.steamClouds.length - 1; i >= 0; i--) {
-      const sc = s.steamClouds[i];
-      sc.x += sc.vx * dt;
-      sc.y += sc.vy * dt;
-      sc.r += 14 * dt;
-      sc.life -= dt;
-      if (sc.life <= 0) s.steamClouds.splice(i, 1);
-    }
-
-    if (Math.random() < (s.fireBoostTimer > 0 ? 0.65 : 0.28)) {
-      this.spawnEmbers(pot.x, pot.y + 34, 1);
-    }
-    for (let i = s.embers.length - 1; i >= 0; i--) {
-      const e = s.embers[i];
-      e.x += e.vx * dt + Math.sin(e.life * 8) * 8 * dt;
-      e.y += e.vy * dt;
-      e.life -= dt;
-      if (e.life <= 0) s.embers.splice(i, 1);
-    }
-
-    for (let i = s.floatingHearts.length - 1; i >= 0; i--) {
-      const h = s.floatingHearts[i];
-      h.sway += dt * 4;
-      h.y += h.vy * dt;
-      h.x += Math.sin(h.sway) * 14 * dt;
-      h.life -= dt;
-      if (h.life <= 0) s.floatingHearts.splice(i, 1);
-    }
-
-    for (let i = s.fireworkRockets.length - 1; i >= 0; i--) {
-      const r = s.fireworkRockets[i];
-      r.progress += dt * 2.1;
-      const cx = r.x + (r.tx - r.x) * r.progress;
-      const cy = r.y + (r.ty - r.y) * r.progress;
-      s.particles.push({
-        x: cx, y: cy, vx: (Math.random() - 0.5) * 10, vy: 20,
-        gravity: 20, life: 0.25, maxLife: 0.25, size: 1.8, color: '#fde68a'
-      });
-      if (r.progress >= 1) {
-        this.explodeRealisticFirework(r.tx, r.ty);
-        s.fireworkRockets.splice(i, 1);
-      }
-    }
-
-    if (s.skyFlash > 0) s.skyFlash = Math.max(0, s.skyFlash - dt * 1.1);
-
-    if (!s.running) {
-      this.updateFXParticles(dt);
-      return;
-    }
-
-    if (s.screenShake > 0) s.screenShake = Math.max(0, s.screenShake - dt * 28);
-    if (s.cookDropFlash > 0) s.cookDropFlash = Math.max(0, s.cookDropFlash - dt);
-    if (s.midnightOverlay > 0) s.midnightOverlay = Math.max(0, s.midnightOverlay - dt * 0.22);
-    if (s.vipTimer > 0) s.vipTimer = Math.max(0, s.vipTimer - dt);
-    if (s.potShieldTimer > 0) s.potShieldTimer = Math.max(0, s.potShieldTimer - dt);
-    if (s.fireBoostTimer > 0) s.fireBoostTimer = Math.max(0, s.fireBoostTimer - dt);
-    if (s.freezeTimer > 0) s.freezeTimer = Math.max(0, s.freezeTimer - dt);
-
-    // VIP Spotlight + Smooth Camera Zoom-In onto the gifting character
-    let targetZoom = 1.0;
-    let targetCamX = LOGICAL_W * 0.5;
-    let targetCamY = LOGICAL_H * 0.5;
-    if (s.vipSpotlight && s.showSpotlight) {
-      const vip = s.vipSpotlight;
-      vip.timer -= dt;
-      const vipPos = vip.defenderRef
-        ? this.getDefenderPos(pot, vip.defenderRef, 0)
-        : { x: pot.x, y: pot.y - 36, scale: 1 };
-
-      if (vip.timer > 0.55) {
-        targetZoom = vip.targetZoom;
-        const hw = (LOGICAL_W * 0.5) / targetZoom;
-        const hh = (LOGICAL_H * 0.5) / targetZoom;
-        targetCamX = Math.max(hw, Math.min(LOGICAL_W - hw, vipPos.x));
-        targetCamY = Math.max(hh, Math.min(LOGICAL_H - hh, vipPos.y - 32));
-        if (Math.random() < 0.35) {
-          this.spawnEmbers(vipPos.x, vipPos.y - 4, 1);
-        }
-      }
-
-      if (vip.timer <= 0) {
-        s.vipSpotlight = null;
-        if (s.vipQueue.length > 0) {
-          this.activateVipSpotlight(s.vipQueue.shift());
-        }
-      }
-    }
-    const camLerp = 1 - Math.exp(-7.5 * dt);
-    s.camZoom += (targetZoom - s.camZoom) * camLerp;
-    s.camX += (targetCamX - s.camX) * camLerp;
-    s.camY += (targetCamY - s.camY) * camLerp;
-
-    const dur = s.roundDuration || GAME_DURATION;
-    const cookRate = (100 / dur) * (s.fireBoostTimer > 0 ? 1.4 : 1.0);
-    s.cookProgress = Math.min(100, s.cookProgress + cookRate * dt);
-
-    if (s.cookProgress >= 68 && !s.bossSpawnedAt30) {
-      s.bossSpawnedAt30 = true;
-      this.triggerAction('mecha_nian', { user: 'Đêm 30', coins: 0, source: 'system' });
-    }
-
-    if (s.cookProgress >= 100) {
-      this.endGame(true);
-      return;
-    }
-
-    s.enemySpawnTimer -= dt;
-    if (s.enemySpawnTimer <= 0) {
-      this.spawnSmallEnemy();
-      const rush = 0.58 + (s.cookProgress / 100) * 0.42;
-      s.enemySpawnTimer = Math.max(0.62, 1.45 - rush);
-    }
-
-    if (s.autoLive) {
-      s.autoEventTimer -= dt;
-      if (s.autoEventTimer <= 0) {
-        this.runAutoLiveEvent();
-        const speedRange =
-          s.botSpeed === 'slow' ? [3.2, 1.8] : s.botSpeed === 'fast' ? [0.7, 0.8] : [1.6, 1.8];
-        s.autoEventTimer = speedRange[0] + Math.random() * speedRange[1];
-      }
-    }
-
-    const crowdScale = Math.max(1, s.defenders.length / 10);
-    s.defenders.forEach((d, idx) => {
-      if (d.boostTimer > 0) d.boostTimer -= dt;
-      if (d.vipCrownTimer > 0) d.vipCrownTimer = Math.max(0, d.vipCrownTimer - dt);
-      if (d.recoil > 0) d.recoil = Math.max(0, d.recoil - dt);
-      d.phase += dt * (s.freezeTimer > 0 ? 0.1 : 2.2);
-      if (s.freezeTimer <= 0) {
-        d.cooldown -= dt;
-        if (d.cooldown <= 0 && s.enemies.length > 0) {
-          const { x: dx, y: dy } = this.getDefenderPos(pot, d, idx);
-          const target = this.findNearestEnemy(dx, dy);
-          if (target) {
-            const ang = Math.atan2(target.y - (dy - 4), target.x - dx);
-            s.projectiles.push({
-              x: dx + 4, y: dy - 6,
-              vx: Math.cos(ang) * 390,
-              vy: Math.sin(ang) * 390,
-              type: 'spark',
-              dmg: d.boostTimer > 0 ? 12 : 8,
-              radius: 3.2
-            });
-            d.recoil = 0.2;
-            d.cooldown = (d.boostTimer > 0 ? 0.46 : 0.78) * crowdScale * (0.85 + Math.random() * 0.3);
-          }
-        }
-      }
-    });
-
-    for (let i = s.projectiles.length - 1; i >= 0; i--) {
-      const p = s.projectiles[i];
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      if (p.x < -30 || p.x > LOGICAL_W + 30 || p.y < -30 || p.y > LOGICAL_H + 30) {
-        s.projectiles.splice(i, 1);
+  stepEnemies(dt) {
+    const pace = this.frozenT > 0 ? 0 : (this.blackoutT > 0 ? 1.35 : 1) * (0.92 + 0.08 * this.threat);
+    for (const e of this.enemies) {
+      if (e.wait > 0) {
+        e.wait -= dt;
         continue;
       }
-      let hit = false;
-      for (let j = s.enemies.length - 1; j >= 0; j--) {
-        const e = s.enemies[j];
-        if (Math.hypot(p.x - e.x, p.y - e.y) < e.radius + p.radius + 3) {
-          this.damageEnemy(e, p.dmg);
-          if (p.type === 'firecracker') {
-            this.spawnFireBurst(p.x, p.y, 12);
-            this.spawnRedPaperScraps(p.x, p.y, 7);
-            e.y -= 14;
-            for (let k = s.enemies.length - 1; k >= 0; k--) {
-              const other = s.enemies[k];
-              if (other && other !== e && Math.hypot(p.x - other.x, p.y - other.y) < 52) {
-                this.damageEnemy(other, 16);
-              }
-            }
-          } else {
-            this.spawnFireBurst(p.x, p.y, 4);
-          }
-          hit = true;
-          break;
+      if (e.deadT > 0) continue;
+      e.age += dt;
+      if (pace === 0) continue;
+      if (!e.boss) {
+        const def = MOBS[e.type];
+        const goal = -1.75;
+        e.z += def.speed * pace * dt;
+        e.x += (e.tx - e.x) * Math.min(1, dt * 0.7);
+        if (e.type === 'bill') e.x += Math.sin(e.age * 2.4 + e.seed * 9) * dt * 0.7;
+        if (e.z >= goal) {
+          this.hitPot(def.dmg * BALANCE.mobDmg * (e.sender ? 1.35 : 1), def.cook, e.type);
+          e.deadT = 0.35;
+          this.emit('crash', { type: e.type, x: e.x, z: e.z });
+          if (this.phase !== 'cooking') return;
         }
-      }
-      if (hit) s.projectiles.splice(i, 1);
-    }
-
-    for (let i = s.enemies.length - 1; i >= 0; i--) {
-      const e = s.enemies[i];
-      if (e.hitFlash > 0) e.hitFlash -= dt;
-      e.wobble += dt * 5;
-
-      const ang = Math.atan2(pot.y - e.y, pot.x - e.x);
-      e.x += Math.cos(ang) * e.speed * dt;
-      e.y += Math.sin(ang) * e.speed * dt;
-
-      if (e.kind === 'auntie' || e.kind === 'kpi' || e.kind === 'mecha_nian') {
-        e.shootTimer -= dt;
-        if (e.shootTimer <= 0) {
-          const isNian = e.kind === 'mecha_nian';
-          const isKpi = e.kind === 'kpi';
-          const msg = isNian
-            ? (Math.random() > 0.5 ? 'GẦM THÉT HỦY BẾP!' : 'ĐẬP TAN NỒI BÁNH!')
-            : (isKpi ? 'Gửi báo cáo KPI trước 0h nhé!' : AUNTIE_MESSAGES[Math.floor(Math.random() * AUNTIE_MESSAGES.length)]);
-          const projSpeed = isNian ? 165 : (isKpi ? 155 : 145);
-          const projDmg = isNian ? 75 : (isKpi ? 64 : 48);
-          const lang = Math.atan2(pot.y - e.y, pot.x - e.x);
-          s.chatBubbles.push({
-            x: e.x, y: e.y + 18,
-            vx: Math.cos(lang) * projSpeed,
-            vy: Math.sin(lang) * projSpeed,
-            text: msg,
-            dmg: projDmg,
-            theme: isNian ? 'nian' : e.kind
-          });
-          e.shootTimer = isNian ? 1.65 : (isKpi ? 1.95 : 1.85);
-        }
-      }
-
-      if (Math.hypot(e.x - pot.x, e.y - pot.y) < pot.r + e.radius - 6) {
-        this.damagePot(e.dmg);
-        this.spawnFireBurst(e.x, e.y, 14);
-        s.enemies.splice(i, 1);
-      }
-    }
-
-    for (let i = s.chatBubbles.length - 1; i >= 0; i--) {
-      const b = s.chatBubbles[i];
-      b.x += b.vx * dt;
-      b.y += b.vy * dt;
-      if (Math.hypot(b.x - pot.x, b.y - pot.y) < pot.r + 12) {
-        this.damagePot(b.dmg);
-        this.spawnFloatingLabel(pot.x, pot.y - 44, 'Sát thương tinh thần!', '#fda4af', 11);
-        s.chatBubbles.splice(i, 1);
         continue;
       }
-      if (b.y > LOGICAL_H + 30) s.chatBubbles.splice(i, 1);
-    }
-
-    for (let i = s.lions.length - 1; i >= 0; i--) {
-      const l = s.lions[i];
-      l.life -= dt;
-      l.angle += dt * 8;
-      const target = this.findNearestEnemy(l.x, l.y);
-      let vx = 0;
-      let vy = 0;
-      if (target) {
-        const ang = Math.atan2(target.y - l.y, target.x - l.x);
-        vx = Math.cos(ang) * 265;
-        vy = Math.sin(ang) * 265;
-      } else {
-        vx = Math.cos(l.angle * 0.45) * 185;
-        vy = Math.sin(l.angle * 0.6) * 70;
-      }
-      l.x += vx * dt;
-      l.y = Math.max(LOGICAL_H * 0.34, Math.min(LOGICAL_H * 0.72, l.y + vy * dt));
-      l.trail.unshift({ x: l.x, y: l.y });
-      if (l.trail.length > 10) l.trail.pop();
-
-      for (let j = s.enemies.length - 1; j >= 0; j--) {
-        const e = s.enemies[j];
-        if (Math.hypot(l.x - e.x, l.y - e.y) < e.radius + 36) {
-          this.damageEnemy(e, 520 * dt);
-          if (Math.random() < 0.35) this.spawnFireBurst(e.x, e.y, 4);
+      const def = BOSSES[e.type];
+      if (e.z < def.stop[1]) {
+        e.z = Math.min(def.stop[1], e.z + def.speed * pace * dt);
+        e.x += (def.stop[0] - e.x) * Math.min(1, dt * 0.8);
+        if (e.z >= def.stop[1]) {
+          e.state = 'attack';
+          this.emit('bossArrive', { type: e.type, x: e.x, z: e.z });
         }
+        continue;
       }
-      if (l.life <= 0) s.lions.splice(i, 1);
+      e.state = 'attack';
+      e.cd -= dt * e.rage;
+      if (e.cd <= 0) {
+        e.cd = def.every * this.rand(0.9, 1.15);
+        e.atkT = 0.75;
+        const text = this.pick(BOSS_LINES[e.type], e.type);
+        this.shoot({
+          kind: def.shot, side: 'chaos', from: [e.x, def.y, e.z + 1.1], to: [this.rand(-0.5, 0.5), 1.7, 0], dur: def.shot === 'bubble' ? 1.5 : 0.95, delay: 0.25,
+          arc: def.shot === 'fire' ? 0.7 : 1.5, dmg: def.dmg * BALANCE.bossDmg * (e.sender ? 1.15 : 1), cook: def.cook, text
+        });
+        this.emit('bossAttack', { type: e.type, text });
+      }
     }
+  }
 
-    for (let i = s.carps.length - 1; i >= 0; i--) {
-      const c = s.carps[i];
-      c.wave += dt * 10;
-      c.x += c.vx * dt;
-      c.y += c.vy * dt + Math.sin(c.wave) * 18 * dt;
-      c.dropTimer -= dt;
+  stepShots(dt) {
+    if (this.shots.length === 0) return;
+    const keep = [];
+    for (const s of this.shots) {
+      s.t += dt;
+      const e = s.target !== null ? this.enemies.find((x) => x.id === s.target && !(x.deadT > 0)) : null;
+      if (e) {
+        s.to[0] = e.x;
+        s.to[2] = e.z;
+        s.to[1] = (BOSSES[e.type] || MOBS[e.type]).y;
+      }
+      if (s.t < s.dur) {
+        keep.push(s);
+        continue;
+      }
+      if (s.side === 'chaos') this.hitPot(s.dmg, s.cook, s.kind);
+      else if (s.kind === 'envelope') this.heal(s.dmg, false);
+      else {
+        if (e) this.hurt(e, s.dmg, s.by);
+        if (s.aoe > 0) for (const o of this.living()) if (o !== e && Math.hypot(o.x - s.to[0], o.z - s.to[2]) < s.aoe) this.hurt(o, s.dmg * 0.5, s.by);
+      }
+      this.emit('impact', { kind: s.kind, x: s.to[0], y: s.to[1], z: s.to[2], big: s.big, side: s.side });
+      if (this.phase !== 'cooking') return;
+    }
+    this.shots = keep;
+  }
 
-      s.particles.push({
-        x: c.x - 28, y: c.y + 4,
-        vx: -40 + (Math.random() - 0.5) * 20,
-        vy: (Math.random() - 0.5) * 20,
-        gravity: 0, life: 0.35, maxLife: 0.35, size: 2.5,
-        color: Math.random() > 0.5 ? '#38bdf8' : '#fde047'
+  stepSummons(dt) {
+    if (this.summons.length === 0) return;
+    for (const s of this.summons) {
+      s.t += dt;
+      s.tick -= dt;
+      if (s.tick > 0 || this.phase !== 'cooking') continue;
+      if (s.type === 'lion' && s.t > 1.1 && s.t < s.dur - 1) {
+        s.tick = 0.87;
+        const dmg = 78 * (1 + 0.35 * (s.power - 1)) * s.mult;
+        const x = Math.sin(s.t * 1.05) * 1.25;
+        for (const e of this.living()) {
+          if (Math.hypot(e.x - x, e.z + 4.5) > 3.6 + s.power * 0.15) continue;
+          this.hurt(e, dmg, s.by);
+          if (!e.boss) e.z = Math.max(GATE_Z, e.z - 0.8);
+        }
+      } else if (s.type === 'carp' && s.t > 1) {
+        s.tick = 0.42;
+        const w = s.t * 1.12 - 1.1;
+        this.shoot({ kind: 'envelope', from: [Math.sin(w) * 4, 4.1, -3.1 + Math.cos(w) * 3], to: [this.rand(-0.7, 0.7), 1.8, this.rand(-0.5, 0.5)], dur: 0.75, arc: 0.8, dmg: this.maxHp * 0.0035 * s.power * s.mult });
+      } else if (s.type === 'dragon' && s.t > 2.6 && s.t < 10.8) {
+        s.tick = 0.4;
+        for (const e of this.living()) this.hurt(e, e.boss ? e.maxHp * 0.042 : 160 * s.mult, s.by);
+      }
+    }
+    this.summons = this.summons.filter((s) => s.t < s.dur);
+    if (this.dragonQueue.length > 0 && !this.summons.some((s) => s.type === 'dragon')) this.summons.push(this.dragonQueue.shift());
+  }
+
+  stepViewers(dt) {
+    const { chaos } = this.crowd();
+    const share = 1 / (1 + 0.04 * this.guards);
+    const mischief = 1 / (1 + 0.07 * chaos);
+    for (let i = 0; i < this.slots.length; i++) {
+      const v = this.slots[i] && this.viewers.get(this.slots[i]);
+      if (!v) continue;
+      if (v.boost > 0) v.boost = Math.max(0, v.boost - dt);
+      if (v.throwT > 0) v.throwT -= dt;
+      if (v.crownT > 0) v.crownT -= dt;
+      if (this.t - v.lastSeen > 600 && !v.bot) {
+        this.unseat(v);
+        continue;
+      }
+      if (this.phase !== 'cooking') continue;
+      v.cd -= dt * (v.boost > 0 ? 2 : 1);
+      if (v.cd > 0) continue;
+      const p = this.pos(v);
+      if (v.team === 'chaos') {
+        v.cd = this.rand(4.2, 6);
+        if (this.shots.length > 60) continue;
+        v.throwT = 0.32;
+        this.shoot({ kind: 'slipper', side: 'chaos', from: [p.x, p.y + 1.2, p.z], to: [this.rand(-0.6, 0.6), 1.6, 0], dur: 0.8, arc: 1.8, dmg: (BALANCE.slipper + v.level * 1.2) * mischief });
+        continue;
+      }
+      const e = this.nearest(-11);
+      v.cd = e ? this.rand(2.8, 3.8) : 0.8;
+      if (!e || this.shots.length > 60) continue;
+      v.throwT = 0.32;
+      this.shoot({ kind: 'cracker', from: [p.x, p.y + 1.2, p.z], to: [e.x, 1, e.z], target: e.id, dur: 0.55, arc: 1.5, dmg: (BALANCE.villagerDmg + v.level * BALANCE.villagerLevel) * share, by: v.id });
+    }
+  }
+
+  stepFortunes(dt) {
+    this.fortuneT -= dt;
+    if (this.fortuneT > 0 || this.fortunes.length === 0 || this.quiz) return;
+    const f = this.fortunes.shift();
+    this.fortuneT = this.fortunes.length > 3 ? 3 : 4.6;
+    this.emit('fortune', { viewer: f.viewer, card: f.card, dur: this.fortuneT - 0.2 });
+  }
+
+  // ---------------------------------------------------------------- rehearsal bots
+
+  stepBots(dt) {
+    this.botT -= dt;
+    if (this.botT > 0) return;
+    this.botT = { slow: 1.7, medium: 0.8, fast: 0.36 }[this.settings.botSpeed] * this.rand(0.5, 1.5);
+    const name = MOCK_USERS[Math.floor(this.rng() * MOCK_USERS.length)];
+    const who = { id: `bot:${name}`, name, bot: true };
+    if (this.quiz?.phase === 'open' && this.rng() < 0.55) {
+      const right = this.quiz.options.find((o) => o.right).k;
+      this.handleChat(who, this.rng() < 0.62 ? right : this.pick(['A', 'B', 'C']));
+      return;
+    }
+    const r = this.rng();
+    if (r < 0.52) this.handleLike(who, Math.ceil(this.rand(3, 16)));
+    else if (r < 0.76) {
+      const text = this.pick(MOCK_CHATS);
+      this.handleChat(who, text);
+      this.emit('botChat', { who, text });
+    } else if (r < 0.79) this.handleJoin(who);
+    else if (r < 0.8) this.handleFollow(who);
+    else if (r < 0.812) this.handleShare(who);
+    else {
+      const table = [
+        ['firecracker', 1, 40], ['traffic_rush', 1, 30], ['lion', 30, 9], ['auntie', 10, 7], ['carp', 99, 4], ['boss_kpi', 99, 3], ['mecha_nian', 299, 1.1], ['fireworks', 500, 1.5], ['dragon', 1000, 0.7], ['blackout', 699, 0.7]
+      ];
+      let k = this.rng() * table.reduce((s, x) => s + x[2], 0);
+      const [action, price] = table.find((x) => (k -= x[2]) <= 0) || table[0];
+      const count = price === 1 ? Math.ceil(this.rand(0, 5)) : 1;
+      this.handleGift(who, { action, coins: price * count, count, giftName: 'Quà mô phỏng' });
+    }
+  }
+
+  // ---------------------------------------------------------------- views
+
+  /** Villagers for the 3D stage. Leaders sit on their thrones, so they leave the crowd. */
+  actors() {
+    const out = [];
+    for (let i = 0; i < this.slots.length; i++) {
+      const v = this.slots[i] && this.viewers.get(this.slots[i]);
+      if (!v || this.thrones.guard?.id === v.id || this.thrones.chaos?.id === v.id) continue;
+      const s = SLOTS[i];
+      out.push({
+        key: v.id, name: v.name, avatarUrl: v.avatarUrl, team: v.team, level: v.level, x: s.x, y: 0, z: s.z, tint: v.tint, seed: v.seed,
+        crown: v.crownT, boost: v.boost, throwT: v.throwT, age: this.t - v.born, quiet: this.t - v.lastSeen, scale: 1 + Math.min(0.16, v.level * 0.008)
       });
-
-      if (c.dropTimer <= 0 && c.x > 30 && c.x < LOGICAL_W - 30) {
-        s.envelopes.push({
-          x: c.x, y: c.y + 8, vy: 135, sway: Math.random() * Math.PI
-        });
-        c.dropTimer = 0.25;
-      }
-      if (c.x > LOGICAL_W + 90) s.carps.splice(i, 1);
     }
-
-    for (let i = s.envelopes.length - 1; i >= 0; i--) {
-      const env = s.envelopes[i];
-      env.sway += dt * 4.5;
-      env.y += env.vy * dt;
-      env.x += Math.sin(env.sway) * 22 * dt;
-
-      for (let j = s.enemies.length - 1; j >= 0; j--) {
-        const e = s.enemies[j];
-        if (Math.hypot(env.x - e.x, env.y - e.y) < e.radius + 16) {
-          this.damageEnemy(e, 80);
-          this.spawnFireBurst(env.x, env.y, 8);
-        }
-      }
-      if (env.y >= pot.y - 12) {
-        const heal = Math.max(40, Math.round(s.potMaxHp * 0.06));
-        s.potHp = Math.min(s.potMaxHp, s.potHp + heal);
-        this.spawnFloatingLabel(pot.x + (Math.random() - 0.5) * 44, pot.y - 45, `+${heal} HP Lì Xì`, '#86efac', 12);
-        s.envelopes.splice(i, 1);
-      }
-    }
-
-    this.updateFXParticles(dt);
-    this.emitHud();
+    return out;
   }
 
-  updateFXParticles(dt) {
-    const s = this.state;
-    for (let i = s.particles.length - 1; i >= 0; i--) {
-      const p = s.particles[i];
-      p.vy += (p.gravity || 0) * dt;
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      p.vx *= 0.97;
-      p.life -= dt;
-      if (p.life <= 0) s.particles.splice(i, 1);
-    }
-    for (let i = s.paperScraps.length - 1; i >= 0; i--) {
-      const sc = s.paperScraps[i];
-      sc.x += sc.vx * dt;
-      sc.y += sc.vy * dt;
-      sc.vx *= 0.92;
-      sc.vy = sc.vy * 0.92 + 12 * dt;
-      sc.rot += sc.vrot * dt;
-      sc.life -= dt;
-      if (sc.life <= 0) s.paperScraps.splice(i, 1);
-    }
-    for (let i = s.floatingLabels.length - 1; i >= 0; i--) {
-      const f = s.floatingLabels[i];
-      f.y += f.vy * dt;
-      f.life -= dt;
-      if (f.life <= 0) s.floatingLabels.splice(i, 1);
-    }
+  topDonors(limit = 5) {
+    return [...this.viewers.values()].filter((v) => v.coins + v.atk > 0).sort((a, b) => b.coins + b.atk - a.coins - a.atk).slice(0, limit)
+      .map((v) => ({ name: v.name, avatarUrl: v.avatarUrl, coins: v.coins + v.atk, level: v.level }));
   }
 
-  draw() {
-    const now = performance.now() * 0.001;
-    const pot = this.getPotPos();
-    const c = this.ctx;
-    const s = this.state;
-
-    c.save();
-    c.clearRect(0, 0, LOGICAL_W, LOGICAL_H);
-
-    if (s.screenShake > 0) {
-      c.translate((Math.random() - 0.5) * s.screenShake, (Math.random() - 0.5) * s.screenShake);
-    }
-
-    // World camera transform (smoothly zooms in on the VIP character)
-    c.save();
-    if (s.camZoom > 1.002) {
-      const hw = (LOGICAL_W * 0.5) / s.camZoom;
-      const hh = (LOGICAL_H * 0.5) / s.camZoom;
-      const cx = Math.max(hw, Math.min(LOGICAL_W - hw, s.camX));
-      const cy = Math.max(hh, Math.min(LOGICAL_H - hh, s.camY));
-      c.translate(LOGICAL_W * 0.5, LOGICAL_H * 0.5);
-      c.scale(s.camZoom, s.camZoom);
-      c.translate(-cx, -cy);
-    }
-
-    const bgImg = getSprite('bg-courtyard');
-    if (!s.transparentBg) {
-      if (bgImg) {
-        c.drawImage(bgImg, 0, 0, LOGICAL_W, LOGICAL_H);
-        const topWash = c.createLinearGradient(0, 0, 0, 140);
-        topWash.addColorStop(0, 'rgba(10, 4, 6, 0.56)');
-        topWash.addColorStop(1, 'rgba(10, 4, 6, 0)');
-        c.fillStyle = topWash;
-        c.fillRect(0, 0, LOGICAL_W, 140);
-
-        const lanternPulse = 0.8 + Math.sin(now * 2.4) * 0.2;
-        for (const [lxRatio, lyRatio, isGold] of [[0.14, 0.17, false], [0.34, 0.21, true], [0.66, 0.21, true], [0.86, 0.17, false]]) {
-          const lx = LOGICAL_W * lxRatio;
-          const ly = LOGICAL_H * lyRatio;
-          const lg = c.createRadialGradient(lx, ly, 2, lx, ly, 36);
-          lg.addColorStop(0, isGold ? `rgba(253, 224, 71, ${0.22 * lanternPulse})` : `rgba(239, 68, 68, ${0.2 * lanternPulse})`);
-          lg.addColorStop(1, 'rgba(0, 0, 0, 0)');
-          c.fillStyle = lg;
-          c.beginPath();
-          c.arc(lx, ly, 36, 0, Math.PI * 2);
-          c.fill();
-        }
-      } else if (this.bgCache.width > 0 && this.bgCache.height > 0) {
-        c.drawImage(this.bgCache, 0, 0, LOGICAL_W, LOGICAL_H);
-        this.drawHangingLanterns(now);
-      }
-    } else {
-      this.drawHangingLanterns(now);
-    }
-
-    const fireFlicker = 0.88 + Math.sin(now * 13) * 0.08 + Math.sin(now * 27) * 0.04;
-    const glowRadius = (s.fireBoostTimer > 0 ? 195 : 155) * fireFlicker;
-    const floorGlow = c.createRadialGradient(pot.x, pot.y + 24, 12, pot.x, pot.y + 24, glowRadius);
-    floorGlow.addColorStop(0, `rgba(255, 130, 35, ${0.42 * fireFlicker})`);
-    floorGlow.addColorStop(0.45, `rgba(220, 75, 20, ${0.18 * fireFlicker})`);
-    floorGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    c.fillStyle = floorGlow;
-    c.beginPath();
-    c.ellipse(pot.x, pot.y + 24, glowRadius, glowRadius * 0.58, 0, 0, Math.PI * 2);
-    c.fill();
-
-    for (const sc of s.paperScraps) {
-      c.save();
-      c.globalAlpha = Math.min(0.85, sc.life / 1.5);
-      c.translate(sc.x, sc.y);
-      c.rotate(sc.rot);
-      c.fillStyle = '#dc2626';
-      c.fillRect(-3.5, -2, 7, 4);
-      c.restore();
-    }
-
-    this.drawRealisticPotAndHearth(pot, now, fireFlicker);
-    this.drawDefenders(pot);
-
-    const sortedEnemies = [...s.enemies].sort((a, b) => a.y - b.y);
-    for (const e of sortedEnemies) this.drawRealisticEnemy(e);
-
-    for (const p of s.projectiles) {
-      c.save();
-      if (p.type === 'firecracker') {
-        const ang = Math.atan2(p.vy, p.vx);
-        c.translate(p.x, p.y);
-        c.rotate(ang);
-        c.fillStyle = '#dc2626';
-        c.fillRect(-7, -2.5, 14, 5);
-        c.fillStyle = '#fef08a';
-        c.beginPath();
-        c.arc(-8, 0, 2.5, 0, Math.PI * 2);
-        c.fill();
-      } else {
-        c.fillStyle = '#fde68a';
-        c.shadowColor = '#f59e0b';
-        c.shadowBlur = 8;
-        c.beginPath();
-        c.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-        c.fill();
-      }
-      c.restore();
-    }
-
-    for (const b of s.chatBubbles) this.drawSpeechAttackBubble(b);
-    for (const l of s.lions) this.drawRealisticLion(l);
-    for (const cp of s.carps) this.drawRealisticCarp(cp, now);
-    for (const env of s.envelopes) this.drawRealisticEnvelope(env);
-
-    for (const sc of s.steamClouds) {
-      const alpha = (sc.life / sc.maxLife) * 0.16;
-      const sg = c.createRadialGradient(sc.x, sc.y, 1, sc.x, sc.y, sc.r);
-      sg.addColorStop(0, `rgba(255, 240, 225, ${alpha})`);
-      sg.addColorStop(1, 'rgba(255, 240, 225, 0)');
-      c.fillStyle = sg;
-      c.beginPath();
-      c.arc(sc.x, sc.y, sc.r, 0, Math.PI * 2);
-      c.fill();
-    }
-
-    c.save();
-    c.globalCompositeOperation = 'lighter';
-    for (const em of s.embers) {
-      c.globalAlpha = Math.max(0, em.life / em.maxLife);
-      c.fillStyle = '#fb923c';
-      c.beginPath();
-      c.arc(em.x, em.y, em.size, 0, Math.PI * 2);
-      c.fill();
-    }
-    for (const p of s.particles) {
-      c.globalAlpha = Math.max(0, p.life / p.maxLife);
-      c.fillStyle = p.color;
-      c.beginPath();
-      c.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-      c.fill();
-    }
-    c.restore();
-
-    for (const p of s.petals) {
-      c.save();
-      c.fillStyle = p.color;
-      c.beginPath();
-      c.ellipse(p.x, p.y, p.size, p.size * 0.55, p.sway, 0, Math.PI * 2);
-      c.fill();
-      c.restore();
-    }
-
-    if (s.freezeTimer > 0) {
-      const fg = c.createRadialGradient(LOGICAL_W / 2, LOGICAL_H / 2, LOGICAL_W * 0.25, LOGICAL_W / 2, LOGICAL_H / 2, LOGICAL_H * 0.65);
-      fg.addColorStop(0, 'rgba(186, 230, 253, 0)');
-      fg.addColorStop(1, 'rgba(56, 189, 248, 0.32)');
-      c.fillStyle = fg;
-      c.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
-    }
-
-    if (s.showSpotlight && s.vipSpotlight) {
-      this.drawVipSpotlightWorld(pot, now);
-    }
-
-    // End world camera zoom transform
-    c.restore();
-
-    if (s.showSpotlight && s.vipSpotlight) {
-      this.drawVipShowcaseCard(now);
-    } else if (s.showSpotlight && (s.midnightOverlay > 0 || s.vipTimer > 0)) {
-      c.save();
-      c.fillStyle = `rgba(4, 6, 12, ${Math.min(0.45, s.midnightOverlay)})`;
-      c.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
-      c.restore();
-    }
-
-    for (const h of s.floatingHearts) {
-      c.save();
-      c.globalAlpha = Math.max(0, h.life / h.maxLife);
-      c.fillStyle = h.color;
-      drawHeartShape(c, h.x, h.y, h.size);
-      c.restore();
-    }
-
-    for (const f of s.floatingLabels) {
-      c.save();
-      c.globalAlpha = Math.max(0, f.life / f.maxLife);
-      c.font = `700 ${f.size}px 'Be Vietnam Pro', sans-serif`;
-      c.textAlign = 'center';
-      c.strokeStyle = 'rgba(0,0,0,0.75)';
-      c.lineWidth = 3;
-      c.strokeText(f.text, f.x, f.y);
-      c.fillStyle = f.color;
-      c.fillText(f.text, f.x, f.y);
-      c.restore();
-    }
-
-    c.restore();
+  topActive(limit = 5) {
+    return [...this.viewers.values()].filter((v) => v.roundScore > 0).sort((a, b) => b.roundScore - a.roundScore).slice(0, limit)
+      .map((v) => ({ name: v.name, avatarUrl: v.avatarUrl, score: Math.round(v.roundScore), level: v.level }));
   }
 
-  drawVipSpotlightWorld(pot, now) {
-    const vip = this.state.vipSpotlight;
-    if (!vip) return;
-    const c = this.ctx;
-    const elapsed = vip.duration - vip.timer;
-    const fadeIn = Math.min(1, elapsed / 0.25);
-    const fadeOut = Math.min(1, vip.timer / 0.55);
-    const alpha = Math.max(0, Math.min(fadeIn, fadeOut));
-    if (alpha <= 0.01) return;
-
-    const pos = vip.defenderRef
-      ? this.getDefenderPos(pot, vip.defenderRef, 0)
-      : { x: pot.x, y: pot.y - 36, scale: 1 };
-    const vx = pos.x;
-    const vy = pos.y - 4 * (pos.scale || 1);
-
-    c.save();
-    // Dim surroundings subtly outside spotlight beam
-    if (!this.state.transparentBg) {
-      const dim = c.createRadialGradient(vx, vy, 24, vx, vy, 128);
-      dim.addColorStop(0, 'rgba(4, 3, 10, 0)');
-      dim.addColorStop(0.55, `rgba(6, 4, 14, ${0.32 * alpha})`);
-      dim.addColorStop(1, `rgba(4, 3, 10, ${0.64 * alpha})`);
-      c.fillStyle = dim;
-      c.fillRect(-100, -100, LOGICAL_W + 200, LOGICAL_H + 200);
-    }
-
-    // Sweeping stage spotlight beams onto the VIP character
-    c.save();
-    c.globalCompositeOperation = 'lighter';
-    for (const dir of [-1, 1]) {
-      const sway = Math.sin(now * 2.8 + dir) * 14;
-      const topX = vx + dir * 74 + sway;
-      const topY = -40;
-      const beam = c.createLinearGradient(topX, topY, vx, vy + 18);
-      beam.addColorStop(0, 'rgba(253, 224, 71, 0)');
-      beam.addColorStop(0.45, vip.side === 'chaos'
-        ? `rgba(251, 113, 133, ${0.1 * alpha})`
-        : `rgba(253, 224, 71, ${0.12 * alpha})`);
-      beam.addColorStop(1, `rgba(254, 249, 195, ${0.16 * alpha})`);
-      c.fillStyle = beam;
-      c.beginPath();
-      c.moveTo(topX - 6, topY);
-      c.lineTo(topX + 6, topY);
-      c.lineTo(vx + 22, vy + 16);
-      c.lineTo(vx - 22, vy + 16);
-      c.closePath();
-      c.fill();
-    }
-
-    // Gentle glowing VIP halo behind zoomed character (keeps avatar face crisp)
-    const aura = c.createRadialGradient(vx, vy, 8, vx, vy, 32);
-    aura.addColorStop(0, `rgba(254, 240, 138, ${0.24 * alpha})`);
-    aura.addColorStop(0.55, `rgba(245, 158, 11, ${0.16 * alpha})`);
-    aura.addColorStop(1, 'rgba(245, 158, 11, 0)');
-    c.fillStyle = aura;
-    c.beginPath();
-    c.arc(vx, vy, 32, 0, Math.PI * 2);
-    c.fill();
-    c.restore();
-
-    // Re-draw crisp VIP villager avatar head above beams so it never washes out
-    const sc = pos.scale || 1;
-    if (vip.defenderRef) {
-      drawCircularAvatar(c, vip.avatarUrl, vip.name, pos.x, pos.y - 8.2 * sc, 7.8 * sc, vip.accent || '#fde047');
-    }
-
-    // Rotating golden VIP pedestal ring beneath villager
-    const pulseR = 16 + Math.sin(now * 6) * 1.4;
-    c.strokeStyle = `rgba(253, 224, 71, ${0.9 * alpha})`;
-    c.lineWidth = 1.6;
-    c.setLineDash([6, 4]);
-    c.beginPath();
-    c.ellipse(vx, pos.y + 11 * sc, pulseR, pulseR * 0.42, 0, now * 2.5, now * 2.5 + Math.PI * 2);
-    c.stroke();
-    c.setLineDash([]);
-
-    for (let k = 0; k < 4; k++) {
-      const a = now * 3 + (k * Math.PI) / 2;
-      const ox = vx + Math.cos(a) * (pulseR + 2);
-      const oy = pos.y + 11 * sc + Math.sin(a) * ((pulseR + 2) * 0.42);
-      c.fillStyle = `rgba(254, 240, 138, ${0.92 * alpha})`;
-      c.beginPath();
-      c.arc(ox, oy, 1.8, 0, Math.PI * 2);
-      c.fill();
-    }
-
-    // Large glowing VIP crown + name plate directly highlighting the zoomed character
-    drawGoldenCrown(c, vx, pos.y - 20 * sc, 15 * sc, 9.5 * sc);
-
-    c.font = "800 8.5px 'Be Vietnam Pro', sans-serif";
-    const vipTag = `★ ${vip.name}`;
-    const tw = Math.ceil(c.measureText(vipTag).width) + 12;
-    const pillY = pos.y + 15 * sc;
-    c.globalAlpha = alpha;
-    c.fillStyle = 'rgba(22, 10, 12, 0.92)';
-    c.strokeStyle = vip.accent || '#fde047';
-    c.lineWidth = 1.2;
-    roundRect(c, vx - tw / 2, pillY, tw, 13, 6.5);
-    c.fill();
-    c.stroke();
-    c.fillStyle = '#fef08a';
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.fillText(vipTag, vx, pillY + 7);
-    c.restore();
+  bosses() {
+    return this.living().filter((e) => e.boss).map((e) => ({ id: e.id, type: e.type, name: BOSS_NAMES[e.type], hp: e.hp, maxHp: e.maxHp, sender: e.sender?.name || '' }));
   }
 
-  drawVipShowcaseCard(now) {
-    const vip = this.state.vipSpotlight;
-    if (!vip) return;
-    const c = this.ctx;
-    const elapsed = vip.duration - vip.timer;
-    const fadeIn = Math.min(1, elapsed / 0.22);
-    const fadeOut = Math.min(1, vip.timer / 0.45);
-    const alpha = Math.max(0, Math.min(fadeIn, fadeOut));
-    if (alpha <= 0.01) return;
-
-    const spring = elapsed < 0.28 ? 0.78 + 0.22 * (1 - Math.pow(1 - elapsed / 0.28, 3)) : 1.0;
-    const cardW = 258;
-    const cardH = 66;
-    const cx = LOGICAL_W * 0.5;
-    const cy = 236;
-
-    c.save();
-    c.globalAlpha = alpha;
-    c.translate(cx, cy);
-    c.scale(spring, spring);
-
-    // Royal dark lacquer card + animated gold border glow
-    c.shadowColor = vip.side === 'chaos' ? 'rgba(244, 63, 94, 0.55)' : 'rgba(250, 204, 21, 0.55)';
-    c.shadowBlur = 18;
-    const bgGrad = c.createLinearGradient(-cardW / 2, -cardH / 2, cardW / 2, cardH / 2);
-    bgGrad.addColorStop(0, vip.side === 'chaos' ? 'rgba(48, 12, 24, 0.92)' : 'rgba(30, 14, 10, 0.92)');
-    bgGrad.addColorStop(0.5, 'rgba(18, 14, 24, 0.94)');
-    bgGrad.addColorStop(1, vip.side === 'chaos' ? 'rgba(32, 10, 28, 0.92)' : 'rgba(42, 22, 8, 0.92)');
-    c.fillStyle = bgGrad;
-    roundRect(c, -cardW / 2, -cardH / 2, cardW, cardH, 16);
-    c.fill();
-    c.shadowBlur = 0;
-
-    c.strokeStyle = vip.accent || '#fde047';
-    c.lineWidth = 1.6;
-    roundRect(c, -cardW / 2, -cardH / 2, cardW, cardH, 16);
-    c.stroke();
-
-    // Sweeping golden highlight shimmer across card
-    const sheenX = -cardW * 0.6 + ((now * 140) % (cardW * 1.4));
-    c.save();
-    roundRect(c, -cardW / 2, -cardH / 2, cardW, cardH, 16);
-    c.clip();
-    const sheen = c.createLinearGradient(sheenX - 24, -cardH / 2, sheenX + 24, cardH / 2);
-    sheen.addColorStop(0, 'rgba(255, 255, 255, 0)');
-    sheen.addColorStop(0.5, 'rgba(254, 240, 138, 0.14)');
-    sheen.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    c.fillStyle = sheen;
-    c.fillRect(-cardW / 2, -cardH / 2, cardW, cardH);
-    c.restore();
-
-    // Rotating starburst rays behind VIP avatar
-    const avX = -cardW / 2 + 34;
-    const avY = 3;
-    c.save();
-    c.translate(avX, avY);
-    c.rotate(now * 1.6);
-    c.fillStyle = 'rgba(253, 224, 71, 0.22)';
-    for (let i = 0; i < 8; i++) {
-      c.rotate(Math.PI / 4);
-      c.beginPath();
-      c.moveTo(0, 0);
-      c.lineTo(-4, -29);
-      c.lineTo(4, -29);
-      c.closePath();
-      c.fill();
-    }
-    c.restore();
-
-    drawCircularAvatar(c, vip.avatarUrl, vip.name, avX, avY, 20, vip.accent || '#fde047');
-    drawGoldenCrown(c, avX, avY - 23, 18, 11);
-
-    // Tier pill + User name + Gift shoutout
-    const textX = avX + 30;
-    const tierTitle = vip.isMidnight ? `00:00 GIAO THỪA • ${vip.tier}` : vip.tier;
-    c.textAlign = 'left';
-    c.textBaseline = 'middle';
-    c.font = "800 8.5px 'Be Vietnam Pro', sans-serif";
-    c.fillStyle = vip.accent || '#fde047';
-    c.fillText(`👑 ${tierTitle}`, textX, -17);
-
-    c.font = "800 13.5px 'Be Vietnam Pro', sans-serif";
-    c.fillStyle = '#ffffff';
-    const maxName = vip.name.length > 18 ? `${vip.name.slice(0, 17)}…` : vip.name;
-    c.fillText(maxName, textX, 1);
-
-    c.font = "600 9.5px 'Be Vietnam Pro', sans-serif";
-    c.fillStyle = '#fde68a';
-    c.fillText(`Tặng ${vip.giftName} • ${vip.coins.toLocaleString('vi-VN')} Xu`, textX, 18);
-
-    c.restore();
-  }
-
-  drawHangingLanterns(t) {
-    const c = this.ctx;
-    const yBase = LOGICAL_H * 0.23;
-    c.save();
-    c.strokeStyle = 'rgba(20, 12, 10, 0.75)';
-    c.lineWidth = 1.5;
-    c.beginPath();
-    c.moveTo(0, yBase - 12);
-    c.quadraticCurveTo(LOGICAL_W * 0.5, yBase + 22, LOGICAL_W, yBase - 12);
-    c.stroke();
-
-    const pts = [0.16, 0.38, 0.62, 0.84];
-    pts.forEach((p, idx) => {
-      const lx = LOGICAL_W * p;
-      const ly = yBase - 12 + Math.sin(p * Math.PI) * 18;
-      const sway = Math.sin(t * 1.6 + idx * 1.2) * 0.08;
-      const isGold = idx % 2 === 1;
-
-      c.save();
-      c.translate(lx, ly);
-      c.rotate(sway);
-
-      const glow = c.createRadialGradient(0, 14, 2, 0, 14, 34);
-      glow.addColorStop(0, isGold ? 'rgba(253, 224, 71, 0.38)' : 'rgba(239, 68, 68, 0.36)');
-      glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      c.fillStyle = glow;
-      c.beginPath();
-      c.arc(0, 14, 34, 0, Math.PI * 2);
-      c.fill();
-
-      const lg = c.createRadialGradient(-2, 11, 1, 0, 14, 12);
-      lg.addColorStop(0, '#fef9c3');
-      lg.addColorStop(0.45, isGold ? '#f59e0b' : '#dc2626');
-      lg.addColorStop(1, isGold ? '#92400e' : '#7f1d1d');
-      c.fillStyle = lg;
-      c.beginPath();
-      c.ellipse(0, 14, 9.5, 11, 0, 0, Math.PI * 2);
-      c.fill();
-
-      c.fillStyle = '#29150e';
-      c.fillRect(-4.5, 2, 9, 2.5);
-      c.fillRect(-4.5, 24, 9, 2.5);
-      c.strokeStyle = '#f59e0b';
-      c.lineWidth = 1.4;
-      c.beginPath();
-      c.moveTo(0, 26.5);
-      c.lineTo(0, 34);
-      c.stroke();
-      c.restore();
-    });
-    c.restore();
-  }
-
-  drawRealisticPotAndHearth(pot, t, flicker) {
-    const c = this.ctx;
-    const s = this.state;
-    const potImg = getSprite('pot-hearth');
-    c.save();
-
-    c.fillStyle = 'rgba(0, 0, 0, 0.58)';
-    c.beginPath();
-    c.ellipse(pot.x, pot.y + 42, pot.r + 26, 18, 0, 0, Math.PI * 2);
-    c.fill();
-
-    c.strokeStyle = s.potShieldTimer > 0 ? 'rgba(56, 189, 248, 0.85)' : 'rgba(245, 194, 107, 0.36)';
-    c.lineWidth = s.potShieldTimer > 0 ? 2.4 : 1.2;
-    c.setLineDash([8, 6]);
-    c.beginPath();
-    c.ellipse(pot.x, pot.y + 34, pot.r + 34, 22, 0, t * 0.4, t * 0.4 + Math.PI * 2);
-    c.stroke();
-    c.setLineDash([]);
-
-    if (potImg) {
-      const boilOffset = Math.sin(t * 7) * 0.7;
-      drawCenteredSprite(c, potImg, pot.x, pot.y + 2 + boilOffset, 144, 144);
-
-      c.save();
-      c.globalCompositeOperation = 'lighter';
-      const boost = s.fireBoostTimer > 0 ? 1.32 : 1.0;
-      const fireIntensity = (s.fireBoostTimer > 0 ? 0.46 : 0.28) * flicker;
-      for (let i = -2; i <= 2; i++) {
-        const fx = pot.x + i * 11 + Math.sin(t * 13 + i) * 2.5;
-        const fh = (18 + (2 - Math.abs(i)) * 5 + Math.sin(t * 16 + i * 2) * 4) * boost;
-        const fg = c.createRadialGradient(fx, pot.y + 38, 2, fx, pot.y + 38 - fh * 0.4, fh);
-        fg.addColorStop(0, `rgba(255, 245, 195, ${fireIntensity})`);
-        fg.addColorStop(0.5, `rgba(251, 146, 60, ${fireIntensity * 0.72})`);
-        fg.addColorStop(1, 'rgba(220, 38, 38, 0)');
-        c.fillStyle = fg;
-        c.beginPath();
-        c.ellipse(fx, pot.y + 36 - fh * 0.22, 10 * boost, fh * 0.6, 0, 0, Math.PI * 2);
-        c.fill();
-      }
-      c.restore();
-
-      c.fillStyle = 'rgba(12, 10, 18, 0.8)';
-      c.strokeStyle = s.fireBoostTimer > 0 ? 'rgba(251, 146, 60, 0.85)' : 'rgba(245, 194, 107, 0.45)';
-      c.lineWidth = 1;
-      roundRect(c, pot.x - 24, pot.y + 13, 48, 15, 7);
-      c.fill();
-      c.stroke();
-      c.fillStyle = '#fde68a';
-      c.font = "700 8.5px 'Inter', monospace";
-      c.textAlign = 'center';
-      c.fillText(s.fireBoostTimer > 0 ? '104.2°C' : '99.4°C', pot.x, pot.y + 23.5);
-    } else {
-      const logs = [[-28, 34, 0.25], [28, 34, -0.25], [-16, 40, -0.1], [16, 40, 0.12]];
-      for (const [ox, oy, rot] of logs) {
-        c.save();
-        c.translate(pot.x + ox, pot.y + oy);
-        c.rotate(rot);
-        c.fillStyle = '#26140c';
-        roundRect(c, -18, -4.5, 36, 9, 3);
-        c.fill();
-        c.fillStyle = '#ea580c';
-        c.beginPath();
-        c.arc(ox > 0 ? -13 : 13, 0, 4, 0, Math.PI * 2);
-        c.fill();
-        c.restore();
-      }
-
-      c.save();
-      c.globalCompositeOperation = 'lighter';
-      const boost = s.fireBoostTimer > 0 ? 1.3 : 1.0;
-      for (let i = -3; i <= 3; i++) {
-        const fx = pot.x + i * 11 + Math.sin(t * 12 + i) * 3;
-        const fh = (20 + (3 - Math.abs(i)) * 7 + Math.sin(t * 16 + i * 2) * 5) * boost * flicker;
-        const fg = c.createRadialGradient(fx, pot.y + 32, 2, fx, pot.y + 32 - fh * 0.4, fh);
-        fg.addColorStop(0, 'rgba(255, 250, 210, 0.92)');
-        fg.addColorStop(0.35, 'rgba(251, 146, 60, 0.78)');
-        fg.addColorStop(0.75, 'rgba(220, 38, 38, 0.45)');
-        fg.addColorStop(1, 'rgba(220, 38, 38, 0)');
-        c.fillStyle = fg;
-        c.beginPath();
-        c.ellipse(fx, pot.y + 30 - fh * 0.25, 11 * boost, fh * 0.65, 0, 0, Math.PI * 2);
-        c.fill();
-      }
-      c.restore();
-
-      const pw = pot.r * 1.72;
-      const ph = pot.r * 1.18;
-      const px = pot.x - pw / 2;
-      const py = pot.y - ph / 2 + 2;
-      const metalGrad = c.createLinearGradient(px, py, px + pw, py);
-      metalGrad.addColorStop(0, '#374151');
-      metalGrad.addColorStop(0.38, '#e5e7eb');
-      metalGrad.addColorStop(1, '#1f2937');
-      c.fillStyle = metalGrad;
-      roundRect(c, px, py, pw, ph, 12);
-      c.fill();
-      c.fillStyle = '#14532d';
-      c.beginPath();
-      c.ellipse(pot.x, py + 5, pw * 0.46, 9.5, 0, 0, Math.PI * 2);
-      c.fill();
-      const boil = Math.sin(t * 7) * 1.4;
-      drawMiniBanhChung(c, pot.x - 16, py + 1 + boil, 20, -0.12);
-      drawMiniBanhChung(c, pot.x + 15, py + 2 - boil, 20, 0.14);
-      drawMiniBanhChung(c, pot.x, py - 3 + boil * 0.7, 22, 0.02);
-    }
-
-    if (s.potShieldTimer > 0) {
-      const sg = c.createRadialGradient(pot.x, pot.y, pot.r * 0.55, pot.x, pot.y, pot.r + 42);
-      sg.addColorStop(0, 'rgba(56, 189, 248, 0.02)');
-      sg.addColorStop(0.82, 'rgba(56, 189, 248, 0.18)');
-      sg.addColorStop(1, 'rgba(186, 230, 253, 0.5)');
-      c.fillStyle = sg;
-      c.beginPath();
-      c.arc(pot.x, pot.y, pot.r + 42, 0, Math.PI * 2);
-      c.fill();
-    }
-
-    c.restore();
-  }
-
-  drawDefenders(pot) {
-    const c = this.ctx;
-    const s = this.state;
-
-    const positioned = s.defenders.map((d, idx) => {
-      const pos = this.getDefenderPos(pot, d, idx);
-      return { d, x: pos.x, y: pos.y, sc: pos.scale || 1 };
-    });
-
-    positioned.sort((a, b) => a.y - b.y);
-
-    for (const { d, x, y, sc } of positioned) {
-      const isBoosted = d.boostTimer > 0 || s.fireBoostTimer > 0;
-      const isFrozen = s.freezeTimer > 0;
-      const tunicColor = isFrozen ? '#7dd3fc' : (d.outfit || '#b91c1c');
-      const ringColor = isFrozen ? '#7dd3fc' : (isBoosted ? '#fde047' : '#f5c26b');
-
-      c.save();
-
-      // Foot ground shadow
-      c.fillStyle = 'rgba(0, 0, 0, 0.46)';
-      c.beginPath();
-      c.ellipse(x, y + 11.2 * sc, 7.2 * sc, 2.8 * sc, 0, 0, Math.PI * 2);
-      c.fill();
-
-      // Soft aura when boosted
-      if (isBoosted) {
-        const aura = c.createRadialGradient(x, y - 3 * sc, 3 * sc, x, y - 3 * sc, 15 * sc);
-        aura.addColorStop(0, 'rgba(253, 224, 71, 0.34)');
-        aura.addColorStop(1, 'rgba(253, 224, 71, 0)');
-        c.fillStyle = aura;
-        c.beginPath();
-        c.arc(x, y - 3 * sc, 15 * sc, 0, Math.PI * 2);
-        c.fill();
-      }
-
-      // Legs & traditional dark shoes
-      c.fillStyle = '#18181b';
-      c.beginPath();
-      c.ellipse(x - 2.6 * sc, y + 9.5 * sc, 2.1 * sc, 1.5 * sc, 0, 0, Math.PI * 2);
-      c.ellipse(x + 2.6 * sc, y + 9.5 * sc, 2.1 * sc, 1.5 * sc, 0, 0, Math.PI * 2);
-      c.fill();
-      c.fillStyle = '#27272a';
-      c.fillRect(x - 3.6 * sc, y + 5.6 * sc, 2.2 * sc, 3.6 * sc);
-      c.fillRect(x + 1.4 * sc, y + 5.6 * sc, 2.2 * sc, 3.6 * sc);
-
-      // Festive Tet Ao Dai torso
-      c.fillStyle = tunicColor;
-      c.beginPath();
-      c.moveTo(x - 4.8 * sc, y - 2.5 * sc);
-      c.lineTo(x + 4.8 * sc, y - 2.5 * sc);
-      c.lineTo(x + 6.4 * sc, y + 6.8 * sc);
-      c.quadraticCurveTo(x, y + 8.4 * sc, x - 6.4 * sc, y + 6.8 * sc);
-      c.closePath();
-      c.fill();
-
-      // Golden sash & collar line
-      c.strokeStyle = '#fde047';
-      c.lineWidth = Math.max(0.9, 1.1 * sc);
-      c.beginPath();
-      c.moveTo(x - 2.2 * sc, y - 2.4 * sc);
-      c.lineTo(x, y + 1 * sc);
-      c.lineTo(x + 2.2 * sc, y - 2.4 * sc);
-      c.moveTo(x, y + 1 * sc);
-      c.lineTo(x, y + 6.5 * sc);
-      c.stroke();
-
-      // Left arm (relaxed)
-      c.strokeStyle = tunicColor;
-      c.lineWidth = 2.5 * sc;
-      c.lineCap = 'round';
-      c.beginPath();
-      c.moveTo(x - 4.4 * sc, y - 1.2 * sc);
-      c.lineTo(x - 6.8 * sc, y + 3.2 * sc);
-      c.stroke();
-      c.fillStyle = '#fed7aa';
-      c.beginPath();
-      c.arc(x - 7 * sc, y + 3.6 * sc, 1.5 * sc, 0, Math.PI * 2);
-      c.fill();
-
-      // Right arm (raises when throwing firecracker / shooting sparks)
-      const armRaised = (d.recoil || 0) > 0;
-      const handX = x + 6.8 * sc;
-      const handY = armRaised ? y - 4.6 * sc : y + 3.2 * sc;
-      c.strokeStyle = tunicColor;
-      c.lineWidth = 2.5 * sc;
-      c.beginPath();
-      c.moveTo(x + 4.4 * sc, y - 1.2 * sc);
-      c.lineTo(handX, handY);
-      c.stroke();
-      c.fillStyle = '#fed7aa';
-      c.beginPath();
-      c.arc(handX, handY, 1.5 * sc, 0, Math.PI * 2);
-      c.fill();
-
-      if (armRaised || isBoosted) {
-        c.fillStyle = armRaised ? '#ef4444' : '#fde047';
-        c.beginPath();
-        c.arc(handX + 0.6 * sc, handY - 1.4 * sc, (armRaised ? 2.1 : 1.5) * sc, 0, Math.PI * 2);
-        c.fill();
-      }
-
-      // Head = Real TikTok circular avatar (or clean initial badge)
-      drawCircularAvatar(c, d.avatarUrl, d.name, x, y - 8.2 * sc, 7.4 * sc, ringColor);
-
-      // VIP golden crown hovering over generous viewers (>= 5 Xu), or star for real viewers
-      if ((d.vipCrownTimer || 0) > 0 && !(this.state.vipSpotlight?.defenderRef === d)) {
-        drawGoldenCrown(c, x, y - 18.2 * sc, 11.5 * sc, 7.5 * sc);
-      } else if (d.isReal) {
-        c.fillStyle = '#fde047';
-        c.beginPath();
-        c.arc(x + 5.6 * sc, y - 13.8 * sc, 2.0 * sc, 0, Math.PI * 2);
-        c.fill();
-      }
-
-      c.restore();
-    }
-
-    // Pass 2: Draw clean non-overlapping nameplates (never covering another chibi face)
-    const ranked = [...positioned].sort((a, b) => {
-      const realDiff = (b.d.isReal ? 1 : 0) - (a.d.isReal ? 1 : 0);
-      if (realDiff !== 0) return realDiff;
-      const boostDiff = (b.d.boostTimer > 0 ? 1 : 0) - (a.d.boostTimer > 0 ? 1 : 0);
-      if (boostDiff !== 0) return boostDiff;
-      return (b.d.lastActiveAt || 0) - (a.d.lastActiveAt || 0);
-    });
-
-    const maxLabels = positioned.length <= 12 ? positioned.length : 10;
-    const placedPills = [];
-    c.save();
-    c.font = "600 7.4px 'Be Vietnam Pro', sans-serif";
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-
-    for (const item of ranked) {
-      if (placedPills.length >= maxLabels) break;
-      const { d, x, y, sc } = item;
-      if (this.state.vipSpotlight?.defenderRef === d) continue;
-      const label = d.name.length > 9 ? `${d.name.slice(0, 8)}…` : d.name;
-      const tw = Math.ceil(c.measureText(label).width);
-      const pillW = tw + 8;
-      const pillH = 11;
-      const candidateYs = [y + 12.2 * sc, y - 27 * sc];
-
-      for (const pillY of candidateYs) {
-        const pillLeft = x - pillW / 2;
-        const pillRight = x + pillW / 2;
-        const pillBottom = pillY + pillH;
-
-        const hitsVillager = positioned.some((other) => {
-          if (other.d === d) return false;
-          const oxLeft = other.x - 8 * other.sc;
-          const oxRight = other.x + 8 * other.sc;
-          const oyTop = other.y - 16 * other.sc;
-          const oyBottom = other.y + 10.5 * other.sc;
-          return pillRight > oxLeft && pillLeft < oxRight && pillBottom > oyTop && pillY < oyBottom;
-        });
-        if (hitsVillager) continue;
-
-        const hitsPill = placedPills.some(
-          (p) => pillRight + 3 > p.left && pillLeft - 3 < p.right && pillBottom + 2 > p.top && pillY - 2 < p.bottom
-        );
-        if (hitsPill) continue;
-
-        placedPills.push({ left: pillLeft, right: pillRight, top: pillY, bottom: pillBottom });
-        const isBoosted = d.boostTimer > 0 || s.fireBoostTimer > 0;
-        c.fillStyle = 'rgba(10, 10, 16, 0.86)';
-        c.strokeStyle = isBoosted ? 'rgba(253, 224, 71, 0.55)' : 'rgba(255, 255, 255, 0.18)';
-        c.lineWidth = 0.8;
-        roundRect(c, pillLeft, pillY, pillW, pillH, 5.5);
-        c.fill();
-        c.stroke();
-
-        c.fillStyle = isBoosted ? '#fef08a' : '#f4f4f5';
-        c.fillText(label, x, pillY + pillH / 2 + 0.5);
-        break;
-      }
-    }
-    c.restore();
-  }
-
-  drawRealisticEnemy(e) {
-    const c = this.ctx;
-    const SPRITE_CFG = {
-      traffic: { key: 'enemy-traffic', maxW: 52, maxH: 52, shadowR: 18 },
-      deadline: { key: 'enemy-deadline', maxW: 48, maxH: 48, shadowR: 16 },
-      bill: { key: 'enemy-bill', maxW: 48, maxH: 48, shadowR: 16 },
-      auntie: { key: 'boss-auntie', maxW: 90, maxH: 90, shadowR: 28 },
-      kpi: { key: 'boss-kpi', maxW: 90, maxH: 90, shadowR: 28 },
-      mecha_nian: { key: 'boss-mecha-nian', maxW: 108, maxH: 108, shadowR: 34 }
+  getTelemetry() {
+    const top = this.topDonors(5);
+    return {
+      running: this.phase === 'cooking',
+      phase: this.phase,
+      autoLive: this.settings.autoLive,
+      transparentBg: this.settings.transparentBg,
+      act: this.act + 1,
+      actName: ACTS[this.act].name,
+      clock: this.phase === 'victory' ? '00:00' : storyClock(this.cook),
+      cookProgress: this.cook,
+      cookDropFlash: this.cookDropFlash,
+      fire: Math.round(this.fire),
+      potHp: this.hp,
+      potMaxHp: this.maxHp,
+      potShieldTimer: this.shieldT,
+      freezeTimer: this.frozenT,
+      sosTimer: this.sosT,
+      likes: this.likes,
+      likeGoal: { value: this.goal.value, target: this.goal.target },
+      viewers: this.roomViewers,
+      totalCoins: this.totalCoins,
+      yardLevel: this.yardLevel,
+      kills: this.kills,
+      roundsWon: this.roundsWon,
+      roundsLost: this.roundsLost,
+      winStreak: this.winStreak,
+      defendersCount: this.slots.filter(Boolean).length,
+      tug: this.tug(),
+      quiz: this.quiz ? { q: this.quiz.q, phase: this.quiz.phase, left: Math.ceil(this.quiz.t), answer: this.quiz.options.find((o) => o.right).text, counts: this.quiz.counts } : null,
+      topDonor: top[0] ? `${top[0].name} (${top[0].coins} Xu)` : 'Chưa có',
+      topDonors: top,
+      cues: this.cues
     };
-    const cfg = SPRITE_CFG[e.kind] || { key: 'enemy-bill', maxW: 48, maxH: 48, shadowR: e.radius };
-    const spriteImg = getSprite(cfg.key);
-
-    c.save();
-    c.fillStyle = 'rgba(0, 0, 0, 0.52)';
-    c.beginPath();
-    c.ellipse(e.x, e.y + (spriteImg ? cfg.maxH * 0.42 : e.radius * 0.85), cfg.shadowR, cfg.shadowR * 0.36, 0, 0, Math.PI * 2);
-    c.fill();
-
-    c.translate(e.x, e.y);
-
-    if (e.kind === 'traffic') {
-      const beam = c.createLinearGradient(0, 10, 0, 44);
-      beam.addColorStop(0, 'rgba(254, 240, 138, 0.28)');
-      beam.addColorStop(1, 'rgba(254, 240, 138, 0)');
-      c.fillStyle = beam;
-      c.beginPath();
-      c.moveTo(-6, 10); c.lineTo(6, 10); c.lineTo(18, 44); c.lineTo(-18, 44);
-      c.closePath(); c.fill();
-    } else if (e.kind === 'auntie') {
-      const bossAura = c.createRadialGradient(0, 0, 14, 0, 0, 52);
-      bossAura.addColorStop(0, 'rgba(244, 114, 182, 0.26)');
-      bossAura.addColorStop(1, 'rgba(244, 114, 182, 0)');
-      c.fillStyle = bossAura;
-      c.beginPath(); c.arc(0, 0, 52, 0, Math.PI * 2); c.fill();
-
-      const flashBeam = c.createLinearGradient(14, 4, 26, 75);
-      flashBeam.addColorStop(0, 'rgba(255, 255, 255, 0.24)');
-      flashBeam.addColorStop(1, 'rgba(255, 255, 255, 0)');
-      c.fillStyle = flashBeam;
-      c.beginPath();
-      c.moveTo(10, 4); c.lineTo(18, 4); c.lineTo(34, 68); c.lineTo(-8, 68);
-      c.closePath(); c.fill();
-    } else if (e.kind === 'kpi') {
-      const bossAura = c.createRadialGradient(0, 0, 14, 0, 0, 52);
-      bossAura.addColorStop(0, 'rgba(56, 189, 248, 0.28)');
-      bossAura.addColorStop(1, 'rgba(56, 189, 248, 0)');
-      c.fillStyle = bossAura;
-      c.beginPath(); c.arc(0, 0, 52, 0, Math.PI * 2); c.fill();
-    } else if (e.kind === 'mecha_nian') {
-      const bossAura = c.createRadialGradient(0, 0, 16, 0, 0, 62);
-      bossAura.addColorStop(0, 'rgba(239, 68, 68, 0.34)');
-      bossAura.addColorStop(1, 'rgba(239, 68, 68, 0)');
-      c.fillStyle = bossAura;
-      c.beginPath(); c.arc(0, 0, 62, 0, Math.PI * 2); c.fill();
-    }
-
-    if (spriteImg) {
-      c.save();
-      const rot = e.kind === 'deadline' ? Math.sin(e.wobble) * 0.14 : Math.sin(e.wobble) * 0.04;
-      const bobY = Math.sin(e.wobble * 1.4) * 1.6;
-      c.rotate(rot);
-      drawCenteredSprite(c, spriteImg, 0, bobY, cfg.maxW, cfg.maxH, e.hitFlash);
-      c.restore();
-    } else if (e.kind === 'traffic') {
-      c.fillStyle = e.hitFlash > 0 ? '#ffffff' : '#991b1b';
-      roundRect(c, -9, -12, 18, 22, 6); c.fill();
-      c.fillStyle = '#fef08a';
-      c.beginPath(); c.arc(0, 9, 3.2, 0, Math.PI * 2); c.fill();
-    } else if (e.kind === 'deadline') {
-      c.rotate(Math.sin(e.wobble) * 0.12);
-      c.fillStyle = e.hitFlash > 0 ? '#ffffff' : '#f8fafc';
-      roundRect(c, -12, -14, 24, 28, 3); c.fill();
-      c.fillStyle = '#dc2626';
-      c.fillRect(-9, -8, 18, 6);
-    } else if (e.kind === 'bill') {
-      c.fillStyle = e.hitFlash > 0 ? '#ffffff' : '#fef3c7';
-      roundRect(c, -14, -10, 28, 20, 3); c.fill();
-      c.fillStyle = '#b91c1c';
-      c.beginPath(); c.arc(0, 1, 3.5, 0, Math.PI * 2); c.fill();
-    } else {
-      c.fillStyle = e.hitFlash > 0 ? '#ffffff' : (e.kind === 'kpi' ? '#0f172a' : (e.kind === 'auntie' ? '#3b0764' : '#7f1d1d'));
-      c.beginPath(); c.arc(0, 0, e.radius, 0, Math.PI * 2); c.fill();
-    }
-
-    const barW = Math.max(e.radius * 2, spriteImg ? cfg.maxW * 0.62 : e.radius * 2);
-    const by = spriteImg ? -(cfg.maxH * 0.48) - 8 : -e.radius - 10;
-    c.fillStyle = 'rgba(0, 0, 0, 0.78)';
-    roundRect(c, -barW / 2, by, barW, 4.5, 2.2); c.fill();
-    c.fillStyle = e.kind === 'kpi' ? '#38bdf8' : (e.kind === 'auntie' ? '#f472b6' : '#ef4444');
-    roundRect(c, -barW / 2, by, barW * Math.max(0, e.hp / e.maxHp), 4.5, 2.2); c.fill();
-
-    if (e.avatarUrl) {
-      drawCircularAvatar(c, e.avatarUrl, e.summonerName || e.name, -barW / 2 - 11, by - 2, 8.5, '#f472b6');
-    }
-
-    const fontSize = e.radius > 20 ? 9.5 : 8;
-    c.font = `700 ${fontSize}px 'Be Vietnam Pro', sans-serif`;
-    const nw = Math.ceil(c.measureText(e.name).width) + 12;
-    const nh = fontSize + 5;
-    c.fillStyle = 'rgba(10, 10, 16, 0.78)';
-    roundRect(c, -nw / 2, by - nh - 2, nw, nh, 6);
-    c.fill();
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.fillStyle = '#f8fafc';
-    c.fillText(e.name, 0, by - nh / 2 - 1.5);
-
-    c.restore();
-  }
-
-  drawSpeechAttackBubble(b) {
-    const c = this.ctx;
-    c.save();
-    c.font = "700 10.5px 'Be Vietnam Pro', sans-serif";
-    const tw = c.measureText(b.text).width + 18;
-    const isNian = b.theme === 'nian';
-    const isKpi = b.theme === 'kpi';
-    c.fillStyle = isNian ? 'rgba(127, 29, 29, 0.94)' : (isKpi ? 'rgba(12, 74, 110, 0.92)' : 'rgba(255, 255, 255, 0.94)');
-    c.strokeStyle = isNian ? '#fbbf24' : (isKpi ? '#38bdf8' : '#f472b6');
-    c.lineWidth = isNian ? 1.8 : 1.4;
-    roundRect(c, b.x - tw / 2, b.y - 12, tw, 24, 12);
-    c.fill();
-    c.stroke();
-
-    c.fillStyle = isNian ? '#fef3c7' : (isKpi ? '#e0f2fe' : '#18181b');
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.fillText(b.text, b.x, b.y);
-    c.restore();
-  }
-
-  drawRealisticLion(l) {
-    const c = this.ctx;
-    const lionImg = getSprite('summon-lion');
-    c.save();
-    for (let i = l.trail.length - 1; i >= 1; i--) {
-      const pt = l.trail[i];
-      const alpha = Math.max(0.15, 0.7 - i * 0.06);
-      const r = Math.max(4, 14 - i * 0.9);
-      c.fillStyle = i % 2 === 0 ? `rgba(185, 28, 28, ${alpha})` : `rgba(217, 119, 6, ${alpha})`;
-      c.beginPath();
-      c.arc(pt.x, pt.y, r, 0, Math.PI * 2);
-      c.fill();
-    }
-
-    c.translate(l.x, l.y);
-    const aura = c.createRadialGradient(0, 0, 10, 0, 0, 44);
-    aura.addColorStop(0, 'rgba(251, 191, 36, 0.45)');
-    aura.addColorStop(1, 'rgba(251, 191, 36, 0)');
-    c.fillStyle = aura;
-    c.beginPath(); c.arc(0, 0, 44, 0, Math.PI * 2); c.fill();
-
-    if (lionImg) {
-      c.save();
-      c.rotate(Math.sin(l.angle) * 0.08);
-      drawCenteredSprite(c, lionImg, 0, Math.sin(l.angle * 2) * 2, 82, 82);
-      c.restore();
-    } else {
-      c.fillStyle = '#b91c1c';
-      c.strokeStyle = '#fde047';
-      c.lineWidth = 2.8;
-      c.beginPath(); c.arc(0, 0, 23, 0, Math.PI * 2); c.fill(); c.stroke();
-    }
-
-    const label = `Lân • ${l.owner}`;
-    c.font = "700 9.5px 'Be Vietnam Pro', sans-serif";
-    const lw = Math.ceil(c.measureText(label).width) + 12;
-    const labelY = -44;
-    if (l.avatarUrl) {
-      drawCircularAvatar(c, l.avatarUrl, l.owner, -lw / 2 - 11, labelY, 8.5, '#fde047');
-    }
-    c.fillStyle = 'rgba(18, 10, 12, 0.85)';
-    c.strokeStyle = 'rgba(253, 224, 71, 0.65)';
-    c.lineWidth = 1;
-    roundRect(c, -lw / 2, labelY - 7.5, lw, 15, 7.5);
-    c.fill();
-    c.stroke();
-    c.fillStyle = '#fef08a';
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.fillText(label, 0, labelY + 0.5);
-    c.restore();
-  }
-
-  drawRealisticCarp(cp, t) {
-    const c = this.ctx;
-    const carpImg = getSprite('summon-carp');
-    const ang = Math.atan2(cp.vy, cp.vx);
-    c.save();
-    c.translate(cp.x, cp.y);
-    c.rotate(ang);
-
-    const plume = c.createLinearGradient(-22, 0, -68, 0);
-    plume.addColorStop(0, 'rgba(186, 230, 253, 0.92)');
-    plume.addColorStop(0.5, 'rgba(56, 189, 248, 0.55)');
-    plume.addColorStop(1, 'rgba(56, 189, 248, 0)');
-    c.fillStyle = plume;
-    c.beginPath();
-    c.moveTo(-22, -7); c.lineTo(-68 - Math.sin(t * 25) * 8, 0); c.lineTo(-22, 7);
-    c.closePath(); c.fill();
-
-    if (carpImg) {
-      if (Math.abs(ang) > Math.PI / 2) {
-        c.scale(1, -1);
-      }
-      drawCenteredSprite(c, carpImg, 0, 0, 78, 56);
-    } else {
-      const bodyG = c.createLinearGradient(0, -12, 0, 12);
-      bodyG.addColorStop(0, '#fde047');
-      bodyG.addColorStop(1, '#f97316');
-      c.fillStyle = bodyG;
-      c.beginPath();
-      c.ellipse(0, 0, 26, 12, 0, 0, Math.PI * 2);
-      c.fill();
-    }
-    c.restore();
-
-    c.save();
-    const label = `Cá Chép • ${cp.owner}`;
-    c.font = "700 9.5px 'Be Vietnam Pro', sans-serif";
-    const lw = Math.ceil(c.measureText(label).width) + 12;
-    const labelY = cp.y - 32;
-    if (cp.avatarUrl) {
-      drawCircularAvatar(c, cp.avatarUrl, cp.owner, cp.x - lw / 2 - 11, labelY, 8.5, '#38bdf8');
-    }
-    c.fillStyle = 'rgba(10, 16, 28, 0.85)';
-    c.strokeStyle = 'rgba(56, 189, 248, 0.65)';
-    c.lineWidth = 1;
-    roundRect(c, cp.x - lw / 2, labelY - 7.5, lw, 15, 7.5);
-    c.fill();
-    c.stroke();
-    c.fillStyle = '#bae6fd';
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.fillText(label, cp.x, labelY + 0.5);
-    c.restore();
-  }
-
-  drawRealisticEnvelope(env) {
-    const c = this.ctx;
-    const envImg = getSprite('item-envelope');
-    c.save();
-    c.translate(env.x, env.y);
-    c.rotate(Math.sin(env.sway) * 0.2);
-
-    const glow = c.createRadialGradient(0, 0, 2, 0, 0, 22);
-    glow.addColorStop(0, 'rgba(253, 224, 71, 0.35)');
-    glow.addColorStop(1, 'rgba(253, 224, 71, 0)');
-    c.fillStyle = glow;
-    c.beginPath(); c.arc(0, 0, 22, 0, Math.PI * 2); c.fill();
-
-    if (envImg) {
-      drawCenteredSprite(c, envImg, 0, 0, 38, 46);
-    } else {
-      const g = c.createLinearGradient(-10, -14, 10, 14);
-      g.addColorStop(0, '#dc2626');
-      g.addColorStop(1, '#991b1b');
-      c.fillStyle = g;
-      c.strokeStyle = '#fcd34d';
-      c.lineWidth = 1.4;
-      roundRect(c, -10, -14, 20, 28, 3);
-      c.fill(); c.stroke();
-      c.fillStyle = '#fde047';
-      c.beginPath(); c.arc(0, 4, 5.5, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#991b1b';
-      c.font = "800 7px 'Be Vietnam Pro', sans-serif";
-      c.textAlign = 'center';
-      c.textBaseline = 'middle';
-      c.fillText('LỘC', 0, 4.5);
-    }
-    c.restore();
   }
 }

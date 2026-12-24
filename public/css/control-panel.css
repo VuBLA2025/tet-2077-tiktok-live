@@ -58,10 +58,9 @@ html, body {
 
 .page-title {
   margin: 0 0 6px;
-  font-family: Georgia, 'Times New Roman', serif;
-  font-size: 36px;
-  line-height: 1.15;
-  font-weight: 700;
+  font-size: 32px;
+  line-height: 1.2;
+  font-weight: 800;
   color: var(--text-strong);
 }
 
@@ -396,7 +395,7 @@ input[type="range"] {
 
 .gift-row {
   display: grid;
-  grid-template-columns: 185px 90px 1fr;
+  grid-template-columns: 250px 90px 1fr;
   gap: 8px;
   align-items: center;
   padding: 8px 10px;
@@ -415,10 +414,27 @@ input[type="range"] {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 4px 6px;
   font-size: 12.5px;
   font-weight: 700;
   color: var(--text-strong);
+}
+
+.gift-now {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-basis: 100%;
+  min-height: 20px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-hint);
+}
+.gift-now img {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
 }
 
 .side-badge {
@@ -524,3 +540,28 @@ input[type="range"] {
   color: var(--btn-rose-text);
   border-color: #eab2b2;
 }
+
+.cue-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cue {
+  padding: 6px 12px;
+  border-left: 4px solid var(--border-card);
+  font-size: 13.5px;
+  color: var(--text-muted);
+}
+.cue.is-now {
+  padding: 12px 14px;
+  background: var(--bg-stat);
+  border-radius: 0 10px 10px 0;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--text-strong);
+}
+.cue-hot { border-left-color: var(--kicker-red); }
+.cue-gift { border-left-color: var(--btn-gold); }
+.cue-info { border-left-color: var(--btn-primary); }

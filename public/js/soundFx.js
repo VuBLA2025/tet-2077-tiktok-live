@@ -44,6 +44,54 @@ const BGM_TRACK_URLS = {
   tet_que_em: '/audio/ngay-tet-que-em.mp3'
 };
 
+/** Shortest gap in ms between two plays of the same cue, so a busy room stays listenable. */
+const CUE_GAPS = {
+  pop: 90, thud: 160, shield: 260, cracker: 140, level: 450, follow: 500, heal: 500, lion: 700, horn: 400, boss: 900, fortune: 400, sos: 1500, countdown: 300
+};
+
+const CUES = {
+  pop: (s) => s.crackle.triggerAttackRelease('32n'),
+  cracker: (s, t) => {
+    for (let i = 0; i < 5; i++) s.crackle.triggerAttackRelease('32n', t + i * 0.07, 0.6 + (i % 2) * 0.4);
+    s.drum.triggerAttackRelease('G3', '32n', t + 0.36);
+  },
+  thud: (s) => s.drum.triggerAttackRelease('D1', '8n'),
+  shield: (s) => s.chime.triggerAttackRelease(['B5', 'F#6'], '32n'),
+  heal: (s, t) => ['D5', 'F#5', 'A5', 'D6'].forEach((n, i) => s.chime.triggerAttackRelease(n, '16n', t + i * 0.09)),
+  horn: (s, t) => { s.brass.triggerAttackRelease(['F4', 'A4'], 0.12, t); s.brass.triggerAttackRelease(['F4', 'A4'], 0.3, t + 0.2); },
+  dragon: (s, t) => {
+    s.drum.triggerAttackRelease('C1', '2n', t);
+    s.brass.triggerAttackRelease(['D3', 'A3', 'D4'], 0.5, t + 0.1);
+    s.brass.triggerAttackRelease(['G3', 'B3', 'G4'], 0.5, t + 0.62);
+    s.brass.triggerAttackRelease(['A3', 'D4', 'F#4', 'A4'], 1.4, t + 1.14);
+    s.gong.triggerAttackRelease('C2', 1.6, t + 1.14, 0.5);
+  },
+  blackout: (s, t) => ['A4', 'E4', 'C4', 'A3', 'E3', 'A2'].forEach((n, i) => s.brass.triggerAttackRelease(n, 0.1, t + i * 0.09, 0.8 - i * 0.1)),
+  burst: (s, t) => {
+    s.crackle.triggerAttackRelease('2n', t);
+    s.drum.triggerAttackRelease('C1', '4n', t + 0.02);
+    ['D4', 'A4', 'D5', 'F#5'].forEach((n, i) => s.brass.triggerAttackRelease(n, 0.22, t + i * 0.08));
+  },
+  level: (s, t) => ['A5', 'D6'].forEach((n, i) => s.chime.triggerAttackRelease(n, '16n', t + i * 0.08)),
+  follow: (s, t) => ['F#5', 'B5', 'D6'].forEach((n, i) => s.chime.triggerAttackRelease(n, '8n', t + i * 0.12)),
+  share: (s, t) => ['G5', 'E5', 'C5', 'G5'].forEach((n, i) => s.chime.triggerAttackRelease(n, '8n', t + i * 0.2)),
+  fortune: (s, t) => ['B5', 'E6', 'G#6'].forEach((n, i) => s.chime.triggerAttackRelease(n, '16n', t + i * 0.06)),
+  throne: (s, t) => {
+    [['D4', 'F#4'], ['D4', 'F#4'], ['A4', 'D5']].forEach((n, i) => s.brass.triggerAttackRelease(n, i === 2 ? 0.55 : 0.12, t + i * 0.17));
+    s.drum.triggerAttackRelease('C2', '8n', t + 0.34);
+  },
+  quiz: (s, t) => ['C5', 'E5', 'G5', 'C6'].forEach((n, i) => s.chime.triggerAttackRelease(n, '8n', t + i * 0.13)),
+  answer: (s, t) => { s.chime.triggerAttackRelease(['C5', 'E5', 'G5'], '4n', t); s.drum.triggerAttackRelease('C2', '8n', t); },
+  sos: (s, t) => { for (let i = 0; i < 6; i++) s.brass.triggerAttackRelease(i % 2 ? ['A3', 'A4'] : ['E4', 'E5'], 0.14, t + i * 0.2); },
+  countdown: (s, t) => { s.drum.triggerAttackRelease('C2', '8n', t); s.chime.triggerAttackRelease('D6', '16n', t, 0.6); },
+  gong: (s, t) => {
+    s.gong.triggerAttackRelease('C2', 3, t);
+    s.drum.triggerAttackRelease('C1', '2n', t);
+    [['D4', 'A4'], ['F#4', 'D5'], ['A4', 'D5', 'F#5']].forEach((n, i) => s.brass.triggerAttackRelease(n, i === 2 ? 1.3 : 0.24, t + 0.35 + i * 0.28));
+  },
+  defeat: (s, t) => ['D4', 'C#4', 'C4', 'B3'].forEach((n, i) => s.brass.triggerAttackRelease(n, i === 3 ? 0.9 : 0.24, t + i * 0.3, 0.7))
+};
+
 export class SoundFXController {
   constructor() {
     this.enabled = false;
@@ -68,6 +116,9 @@ export class SoundFXController {
     this.crackle = null;
     this.chime = null;
     this.bass = null;
+    this.brass = null;
+    this.gong = null;
+    this.lastPlayed = {};
 
     this.bgmNodes = null;
     this.bgmSequence = null;
@@ -185,7 +236,12 @@ export class SoundFXController {
   }
 
   async init() {
-    if (this.ready || typeof window.Tone === 'undefined') return;
+    if (this.ready) return;
+    if (typeof window.Tone === 'undefined') {
+      // Tone.js loads in the background so a slow CDN never delays the stage.
+      document.getElementById('toneScript')?.addEventListener('load', () => this.init(), { once: true });
+      return;
+    }
     try {
       const Tone = window.Tone;
       await Tone.start();
@@ -217,6 +273,19 @@ export class SoundFXController {
         envelope: { attack: 0.02, decay: 0.35, sustain: 0.08, release: 0.3 }
       }).connect(this.sfxGain);
       this.bass.volume.value = -10;
+
+      const brassFilter = new Tone.Filter(1900, 'lowpass').connect(this.sfxGain);
+      this.brass = new Tone.PolySynth(Tone.Synth, {
+        oscillator: { type: 'sawtooth' },
+        envelope: { attack: 0.02, decay: 0.12, sustain: 0.5, release: 0.22 }
+      }).connect(brassFilter);
+      this.brass.volume.value = -17;
+
+      this.gong = new Tone.MetalSynth({
+        envelope: { attack: 0.004, decay: 3.2, release: 1.6 },
+        harmonicity: 3.1, modulationIndex: 20, resonance: 1200, octaves: 1.2
+      }).connect(this.sfxGain);
+      this.gong.volume.value = -20;
 
       const bgmKick = new Tone.MembraneSynth({
         pitchDecay: 0.045,
@@ -442,6 +511,20 @@ export class SoundFXController {
 
   canPlay() {
     return this.enabled && !this.muted && this.ready && typeof window.Tone !== 'undefined';
+  }
+
+  /** Plays a named cue; unknown names stay silent. */
+  play(name) {
+    if (!name || !this.canPlay()) return;
+    const now = performance.now();
+    if (now - (this.lastPlayed[name] ?? -1e9) < (CUE_GAPS[name] ?? 0)) return;
+    this.lastPlayed[name] = now;
+    if (name === 'lion') this.playLionDrum();
+    else if (name === 'boss') this.playBossAlert();
+    else if (name === 'firework') this.playFirework();
+    else {
+      try { CUES[name]?.(this, window.Tone.now()); } catch {}
+    }
   }
 
   playSpark() {
